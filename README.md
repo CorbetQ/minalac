@@ -7,6 +7,10 @@ Generate sandbox games compatible maps with geo data from IGN (Institut national
 
 ## Mod Fabric pour Minecraft Java 26.1.2
 
+[Télécharger Minalac Fabric 0.3.0 et les mondes d’Avrillé et de la sortie 15](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.3.0) · [Télécharger Angers-centre et Saint-Laud](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.2.0) · [Parcourir toutes les captures](https://github.com/CorbetQ/minalac/tree/telechargements)
+
+![Photos réelles, anciennes générations et rendus corrigés dans Minecraft de la tranchée couverte d’Avrillé et de l’échangeur de la sortie 15 à Angers](https://raw.githubusercontent.com/CorbetQ/minalac/1f7e08b95809781db71ea5a0cb54c7b1911422ce/fabric-v0.3.0/comparaison.jpg)
+
 Minalac reconstruit un quartier directement dans le monde Minecraft. Dans les zones couvertes, le mod croise les tracés OpenStreetMap, le relief et les hauteurs LiDAR HD de l’IGN, l’orthophoto et les contours d’eau de la BD TOPO. Une photo Wikimedia Commons associée à un édifice ou un pont peut préciser le choix des matériaux. Le rapport d’Angers donne les mesures obtenues sur les sauvegardes. [Audit du générateur](fabric/audit/ANGERS.md)
 
 ### Installer et générer
