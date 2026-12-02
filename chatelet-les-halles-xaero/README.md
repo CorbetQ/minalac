@@ -21,6 +21,12 @@ La salle d’échanges occupe le niveau −4 de la gare réelle et les quatre î
 
 Dans la sauvegarde, le point de contrôle X −6, Z −62 est plein à la hauteur de la salle. À Y 27, hauteur des pieds où la mesure est la plus élevée, 1 081 des 7 287 colonnes d’un mètre carré de l’emprise cartographiée ont un sol, deux blocs libres et un plafond dans les seize mètres. Cela représente 14,8 % de l’emprise à cette hauteur. Certaines colonnes appartiennent à des couloirs distincts. La génération reproduit des tubes ferroviaires, mais la grande salle et les quatre quais continus restent incomplets.
 
+## Explorer le même monde
+
+[Télécharger le monde, arrivée sur le quai M14](monde-chatelet-quai-m14.zip) · [Voir la capture en jeu à l’ouverture](quai-m14-en-jeu.png)
+
+Décompressez l’archive et placez le dossier contenant `level.dat` dans `.minecraft/saves`. À la première ouverture solo sous Minecraft Java 26.1.2, le personnage arrive en créatif sur le quai de Châtelet M14, en X −98,5, Y 16, Z 85,5. Cette arrivée a été vérifiée avec un autre profil. Les fichiers de région sont identiques à ceux utilisés pour les cartes.
+
 ## Lecture des fichiers
 
 L’[archive des quatre couches](couches-xaero-chatelet.zip) contient les exports du mod à un pixel par bloc, sans annotations, après exclusion des pixels extérieurs. Le noir signale une colonne sans sol souterrain couvert retenu dans la tranche. Le contrôle utilise les hauteurs enregistrées par Xaero, les blocs de la sauvegarde et le modèle numérique de terrain IGN. Il exige un sol, deux blocs libres et une couverture opaque sous le niveau du terrain ou à ce niveau. Il peut aussi masquer des escaliers, des équipements et des ouvrages bas. Les trois planches relèvent la luminosité pour la lecture. Les quatre PNG de l’archive conservent les couleurs de Xaero sur les pixels retenus.
