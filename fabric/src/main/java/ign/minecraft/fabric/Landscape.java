@@ -3,6 +3,7 @@ package ign.minecraft.fabric;
 import static ign.minecraft.fabric.Geography.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +101,37 @@ record Landscape(List<Patch> patches, List<Feature> lines, List<Feature> trees) 
         if (brightness > 182) return Blocks.SMOOTH_STONE;
         if (brightness >= 114) return Blocks.ANDESITE;
         return Blocks.GRAY_CONCRETE_POWDER;
+    }
+
+    /** Snap small DTM residuals to the yard's median grade before building solid terrain columns. */
+    int[] gradeRailYards(GenerationPlan plan, Elevation terrain, double centre) {
+        int[] original = null;
+        for (Patch patch : patches) {
+            if (patch.cover != Cover.RAIL_YARD) continue;
+            var cells = WaterRaster.mask(patch.feature.line(), patch.holes, plan.radius);
+            int count = cells.cardinality();
+            if (count == 0) continue;
+            double[] observations = new double[count];
+            int n = 0;
+            for (int i = cells.nextSetBit(0); i >= 0; i = cells.nextSetBit(i + 1)) {
+                observations[n++] = terrain.at(i % plan.size - plan.radius, i / plan.size - plan.radius);
+            }
+            Arrays.sort(observations);
+            double median = (observations[(count - 1) / 2] + observations[count / 2]) / 2;
+            int grade = plan.anchorY + (int) Math.round((median - centre) * plan.reliefScale);
+            for (int i = cells.nextSetBit(0); i >= 0; i = cells.nextSetBit(i + 1)) {
+                if (plan.ground[i] == grade) continue;
+                double measured = terrain.at(i % plan.size - plan.radius, i / plan.size - plan.radius);
+                if (Math.abs(measured - median) > 0.45) continue;
+                if (original == null) {
+                    original = new int[plan.ground.length];
+                    Arrays.fill(original, Integer.MIN_VALUE);
+                }
+                if (original[i] == Integer.MIN_VALUE) original[i] = plan.ground[i];
+                plan.ground[i] = grade;
+            }
+        }
+        return original;
     }
 
     void paintGround(GenerationPlan plan) {

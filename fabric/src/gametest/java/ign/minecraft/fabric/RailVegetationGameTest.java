@@ -12,6 +12,48 @@ import net.minecraft.world.level.block.Blocks;
 
 public final class RailVegetationGameTest {
     @GameTest
+    public void levelsBallastRoundingNoiseAndPreservesMeasuredGrades(GameTestHelper helper) {
+        int radius = 64;
+        var area = new Area(47.47, -0.55, radius);
+        int size = 2 * radius + 1;
+        var samples = new double[size][size];
+        for (int z = -radius; z <= radius; z++) {
+            for (int x = -radius; x <= radius; x++) {
+                // A flat train yard transitions into a 3% climb towards the eastern approach.
+                samples[z + radius][x + radius] = 40.12 + Math.max(0, x - 4) * 0.03;
+            }
+        }
+        samples[radius][radius] = 40.4324;
+        samples[radius + 12][radius - 16] = 39.9502;
+        samples[radius + 12][radius - 15] = 39.9150;
+        samples[radius - 6][radius - 16] = 39.9150; // outside the yard
+        samples[radius + 8][radius - 38] = 39.9150; // inside an excluded ring
+        var yard = new Feature(2, Map.of("landuse", "railway"), List.of(
+            new Point(-60, 2), new Point(60, 2), new Point(60, 35), new Point(-60, 35), new Point(-60, 2)));
+        var hole = List.of(new Point(-41, 5), new Point(-35, 5), new Point(-35, 11),
+            new Point(-41, 11), new Point(-41, 5));
+        var track = new Feature(3, Map.of("railway", "rail"), List.of(new Point(-58, 12), new Point(58, 12)));
+        var landscape = new Landscape.Builder();
+        landscape.polygon(yard, List.of(hole));
+        var data = new MapData(List.of(track), List.of(), List.of(), new Elevation(radius, samples),
+            "fixture", Imagery.NONE, SurfaceModel.NONE, landscape.build());
+        var plan = GenerationPlan.create(area, data, RegionalStyle.VAL_DE_LOIRE, 36, -64, 319);
+        helper.assertTrue(plan.groundAt(-16, 12) == 36 && plan.groundAt(-15, 12) == 36,
+            "Les 3,5 cm de différence ne creusent pas une marche dans le ballast.");
+        helper.assertTrue(plan.surveyGround(plan.index(-15, 12)) == 35,
+            "Le bâti conserve le niveau mesuré avant le nivellement du ballast.");
+        helper.assertTrue(plan.groundAt(-16, -6) == 35 && plan.groundAt(-38, 8) == 35,
+            "Le terrain hors de l'emprise et dans ses trous conserve le relief d'origine.");
+        for (int x = 20; x < 60; x++) {
+            int surveyed = 36 + (int) Math.round(samples[radius + 12][radius + x] - samples[radius][radius]);
+            helper.assertTrue(plan.groundAt(x, 12) == surveyed, "La rampe ferroviaire conserve son altitude à X=" + x);
+        }
+        helper.assertTrue(plan.groundAt(56, 12) > plan.groundAt(-15, 12),
+            "La rampe s'élève au-dessus du niveau du faisceau.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void keepsRailClearAndPreservesNeighboringCanopy(GameTestHelper helper) {
         var area = new Area(47.47, -0.55, 32);
         var track = new Feature(1, Map.of("railway", "rail"), List.of(new Point(-24, 0), new Point(24, 0)));

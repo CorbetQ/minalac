@@ -21,7 +21,7 @@ La commande `/minalac demo` fonctionne hors ligne. L’import géographique dema
 
 ### Détails de génération
 
-- Le terrain et les sommets du bâti sont échantillonnés sur la même grille, à environ un mètre par bloc. Les hauteurs LiDAR distinguent nef, tours, pans de toiture et auvents. En cas de couverture insuffisante, le mod s’appuie sur les hauteurs, étages et formes OSM puis sur la palette locale, dont celle du Val de Loire.
+- Le terrain et les sommets du bâti sont échantillonnés sur la même grille, à environ un mètre par bloc. Les hauteurs LiDAR distinguent nef, tours, pans de toiture et auvents. En cas de couverture insuffisante, le mod s’appuie sur les hauteurs, étages et formes OSM puis sur la palette locale, dont celles du Val de Loire, du Pays basque, de Bourgogne et du Jura.
 - L’orthophoto guide les teintes des couvertures, chaussées et sols. Une photographie extérieure identifiée via OSM ou Wikidata affine les teintes des façades et de la maçonnerie. Les matériaux explicitement cartographiés ont priorité. La position des fenêtres et le dessin des portes restent estimés.
 - Les berges et les îles suivent les polygones hydrographiques. Les quais de gare, tabliers, chaussées, traversées piétonnes et trottoirs suivent les objets disponibles dans OSM. Les voies électrifiées reçoivent ballast, traverses et supports de caténaire. Les tunnels utilisent la couche et le tracé cartographiés, avec profondeur et revêtement estimés.
 - Les jardins, places, parkings et talus se différencient au sol. La classification LiDAR et les hauteurs de sursol guident la canopée. Le générateur réserve les chaussées, les rails et les quais avant de placer la végétation.

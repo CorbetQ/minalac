@@ -56,6 +56,20 @@ public final class BuildingSurveyGameTest {
         helper.succeed();
     }
 
+    @GameTest
+    public void regionalPalettesResolveToRegisteredBlocks(GameTestHelper helper) {
+        for (var style : RegionalStyle.values()) {
+            for (String id : List.of(style.wall, style.trim, style.roof, style.paving,
+                style.wood + "_planks", style.wood + "_door")) {
+                helper.assertTrue(RegionalStyle.block(id) != Blocks.AIR, "Bloc introuvable pour " + style.label + " : " + id);
+            }
+            helper.assertTrue(style.wall(0, "house", "") != Blocks.AIR, "Matériau secondaire absent pour " + style.label);
+            helper.assertTrue(style.wall(1, "house", "stone") == Blocks.STONE_BRICKS
+                && style.roof("slate", false) == Blocks.DEEPSLATE_TILES, "Matériau OSM prioritaire pour " + style.label);
+        }
+        helper.succeed();
+    }
+
     private static int top(GenerationPlan plan, int x, int z) {
         short[] column = plan.columns[plan.index(x, z)];
         for (int row = column.length - 1; row >= 0; row--) {

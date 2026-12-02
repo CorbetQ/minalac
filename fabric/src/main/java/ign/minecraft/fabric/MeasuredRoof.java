@@ -21,7 +21,7 @@ final class MeasuredRoof {
             if (kind == SurfaceModel.Kind.VEGETATION || kind == SurfaceModel.Kind.LOW_VEGETATION) continue;
             double height = plan.surface.heightAt(cell.x(), cell.z());
             if (!Double.isFinite(height) || height < 2.2 || height > 650) continue;
-            int y = plan.ground[cell.index()] + (int) Math.round(height * plan.reliefScale);
+            int y = plan.surveyGround(cell.index()) + (int) Math.round(height * plan.reliefScale);
             if (y < base + 2) continue;
             tops[footprint.localIndex(cell.x(), cell.z())] = Math.min(plan.ceiling, y);
             heights[count++] = Math.min(plan.ceiling, y);

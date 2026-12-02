@@ -12,8 +12,11 @@ enum RegionalStyle {
     VAL_DE_LOIRE("Val de Loire", "smooth_sandstone", "cut_sandstone", "deepslate_tiles", "andesite", "dark_oak", 2),
     ATLANTIQUE("Façade atlantique", "smooth_quartz", "calcite", "bricks", "smooth_sandstone", "oak", 1),
     SUD_OUEST("Sud-Ouest", "bricks", "terracotta", "orange_terracotta", "smooth_sandstone", "dark_oak", 1),
+    PAYS_BASQUE("Pays basque", "white_concrete", "stripped_mangrove_log", "terracotta", "stone_bricks", "dark_oak", 1),
+    BOURGOGNE("Bourgogne", "smooth_sandstone", "cut_sandstone", "bricks", "stone_bricks", "oak", 2),
+    JURA("Jura", "calcite", "spruce_planks", "terracotta", "cobblestone", "spruce", 2),
     MASSIF_CENTRAL("Massif central", "tuff_bricks", "polished_andesite", "deepslate_tiles", "tuff", "spruce", 2),
-    ALPES("Alpes et Jura", "spruce_planks", "stripped_dark_oak_log", "dark_oak_planks", "cobblestone", "spruce", 2),
+    ALPES("Alpes", "spruce_planks", "stripped_dark_oak_log", "dark_oak_planks", "cobblestone", "spruce", 2),
     MEDITERRANEE("Méditerranée", "smooth_sandstone", "yellow_terracotta", "terracotta", "smooth_sandstone", "acacia", 1),
     CORSE("Corse", "polished_granite", "granite", "bricks", "stone_bricks", "oak", 1),
     ANTILLES("Antilles et Guyane", "cyan_terracotta", "white_concrete", "red_terracotta", "smooth_stone", "jungle", 1),
@@ -49,8 +52,13 @@ enum RegionalStyle {
         new Centre(47.47, -0.55, VAL_DE_LOIRE), new Centre(47.26, -0.08, VAL_DE_LOIRE),
         new Centre(47.39, 0.69, VAL_DE_LOIRE), new Centre(47.22, -1.55, ATLANTIQUE), new Centre(46.16, -1.15, ATLANTIQUE),
         new Centre(44.84, -0.58, SUD_OUEST), new Centre(43.60, 1.44, SUD_OUEST),
+        new Centre(43.71, -1.05, SUD_OUEST), new Centre(43.30, -0.37, SUD_OUEST),
+        new Centre(43.49, -1.48, PAYS_BASQUE), new Centre(43.16, -1.24, PAYS_BASQUE),
+        new Centre(43.22, -0.89, PAYS_BASQUE), new Centre(47.80, 3.57, BOURGOGNE),
+        new Centre(47.32, 5.04, BOURGOGNE), new Centre(47.02, 4.84, BOURGOGNE),
+        new Centre(46.68, 5.55, JURA), new Centre(46.71, 6.19, JURA), new Centre(46.39, 5.86, JURA),
         new Centre(45.78, 3.08, MASSIF_CENTRAL), new Centre(45.04, 3.88, MASSIF_CENTRAL),
-        new Centre(45.19, 5.73, ALPES), new Centre(45.83, 6.86, ALPES), new Centre(46.68, 5.55, ALPES),
+        new Centre(45.19, 5.73, ALPES), new Centre(45.83, 6.86, ALPES),
         new Centre(43.30, 5.37, MEDITERRANEE), new Centre(43.61, 3.88, MEDITERRANEE),
         new Centre(42.70, 2.89, MEDITERRANEE), new Centre(43.71, 7.26, MEDITERRANEE)
     };
@@ -116,10 +124,12 @@ enum RegionalStyle {
 
     private String accentWall() {
         return switch (this) {
-            case BASSIN_PARISIEN, MEDITERRANEE, ATLANTIQUE, VAL_DE_LOIRE -> "white_terracotta";
+            case BASSIN_PARISIEN, MEDITERRANEE, ATLANTIQUE, VAL_DE_LOIRE, BOURGOGNE -> "white_terracotta";
             case BRETAGNE, ALPES, CORSE, MASSIF_CENTRAL -> "stone_bricks";
             case NORMANDIE, ALSACE -> "yellow_terracotta";
             case ANTILLES, OCEAN_INDIEN, ATLANTIQUE_NORD -> "light_blue_terracotta";
+            case PAYS_BASQUE -> "calcite";
+            case JURA -> "spruce_planks";
             case SUD_OUEST, NORD -> "terracotta";
             default -> "smooth_sandstone";
         };

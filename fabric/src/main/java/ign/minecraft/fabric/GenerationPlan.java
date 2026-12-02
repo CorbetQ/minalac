@@ -22,6 +22,7 @@ final class GenerationPlan {
     final String source;
     final double reliefScale;
     final int[] ground;
+    private final int[] preGradingGround;
     final int[] water;
     final byte[] waterDepth;
     final int[] roadDeck;
@@ -82,13 +83,18 @@ final class GenerationPlan {
         anchorY = Math.clamp(anchor, lowestAnchor, Math.max(lowestAnchor, highestAnchor));
         bottom = anchorY + (int) Math.round((min - centre) * reliefScale) - 21;
 
+        for (int z = -radius; z <= radius; z++) {
+            for (int x = -radius; x <= radius; x++) {
+                ground[index(x, z)] = anchorY + (int) Math.round((elevation.at(x, z) - centre) * reliefScale);
+            }
+        }
+        preGradingGround = data.landscape().gradeRailYards(this, elevation, centre);
         short dirt = id(Blocks.DIRT.defaultBlockState());
         short stone = id(Blocks.STONE.defaultBlockState());
         for (int z = -radius; z <= radius; z++) {
             for (int x = -radius; x <= radius; x++) {
                 int index = index(x, z);
-                int y = anchorY + (int) Math.round((elevation.at(x, z) - centre) * reliefScale);
-                ground[index] = y;
+                int y = ground[index];
                 short[] column = new short[y - bottom + 1];
                 Arrays.fill(column, 0, column.length - 4, stone);
                 Arrays.fill(column, column.length - 4, column.length - 1, dirt);
@@ -104,6 +110,12 @@ final class GenerationPlan {
 
     boolean contains(int x, int z) {
         return Math.abs(x) <= radius && Math.abs(z) <= radius;
+    }
+
+    /** Datum used for building heights, including where a railway bed has been levelled. */
+    int surveyGround(int index) {
+        return preGradingGround != null && preGradingGround[index] != Integer.MIN_VALUE
+            ? preGradingGround[index] : ground[index];
     }
 
     int groundAt(double x, double z) {

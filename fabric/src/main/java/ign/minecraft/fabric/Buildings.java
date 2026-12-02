@@ -87,7 +87,7 @@ final class Buildings {
         long seed = f.id() * 0x9E3779B97F4A7C15L;
         seed ^= seed >>> 29;
         long total = 0;
-        for (Cell cell : footprint.cells) total += plan.ground[cell.index()];
+        for (Cell cell : footprint.cells) total += plan.surveyGround(cell.index());
         int ground = Math.round(total / (float) footprint.cells.size());
         int base = ground + minimum(f);
         int levels = f.numeric("building:levels", defaultLevels(type, seed), 1, 120);

@@ -60,6 +60,13 @@ class GeographyTest {
     void regionalStylesCoverMetropolitanAndOverseasLocations() {
         assertEquals(RegionalStyle.ALSACE, RegionalStyle.at(48.58, 7.75));
         assertEquals(RegionalStyle.BRETAGNE, RegionalStyle.at(48.39, -4.49));
+        assertEquals(RegionalStyle.PAYS_BASQUE, RegionalStyle.at(43.36, -1.60)); // Saint-Jean-de-Luz
+        assertEquals(RegionalStyle.SUD_OUEST, RegionalStyle.at(43.30, -0.37)); // Pau
+        assertEquals(RegionalStyle.BOURGOGNE, RegionalStyle.at(47.15, 4.95)); // Nuits-Saint-Georges
+        assertEquals(RegionalStyle.JURA, RegionalStyle.at(46.49, 6.06)); // Les Rousses
+        assertEquals(RegionalStyle.ALPES, RegionalStyle.at(45.92, 6.87)); // Chamonix
+        assertEquals(RegionalStyle.VAL_DE_LOIRE, RegionalStyle.at(47.47152, -0.55665)); // Angers centre
+        assertEquals(RegionalStyle.VAL_DE_LOIRE, RegionalStyle.at(47.4646, -0.5567)); // Angers Saint-Laud
         assertEquals(RegionalStyle.CORSE, RegionalStyle.at(41.92, 8.73));
         assertEquals(RegionalStyle.ANTILLES, RegionalStyle.at(14.60, -61.07));
         assertEquals(RegionalStyle.OCEAN_INDIEN, RegionalStyle.at(-20.88, 55.45));

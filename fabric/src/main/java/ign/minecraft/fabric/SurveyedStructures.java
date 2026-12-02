@@ -73,7 +73,7 @@ final class SurveyedStructures {
     }
 
     private static int roofY(GenerationPlan plan, int x, int z) {
-        return Math.min(plan.ceiling, plan.groundAt(x, z) + (int) Math.round(plan.surface.heightAt(x, z) * plan.reliefScale));
+        return Math.min(plan.ceiling, plan.surveyGround(plan.index(x, z)) + (int) Math.round(plan.surface.heightAt(x, z) * plan.reliefScale));
     }
 
     private static Block roofMaterial(int rgb, RegionalStyle style) {
