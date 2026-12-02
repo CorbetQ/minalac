@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "minalac",
+  "version": "${version}",
+  "name": "Minalac",
+  "description": "Reconstruction de quartiers à partir de données géographiques.",
+  "license": "GPL-3.0-only",
+  "environment": "*",
+  "entrypoints": { "main": ["ign.minecraft.fabric.MinalacMod"] },
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "fabric-api": ">=0.145.4",
+    "minecraft": "26.1.2",
+    "java": ">=25"
+  }
+}

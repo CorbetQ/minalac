@@ -5,6 +5,62 @@
 Generate sandbox games compatible maps with geo data from IGN (Institut national de l'information géographique et forestière).
 [ign.fr/minecraft](http://ign.fr/minecraft)
 
+## Mod Fabric pour Minecraft Java 26.1.2
+
+Minalac peut reconstruire un quartier directement dans le monde Minecraft. Le mod
+importe les rues, les voies ferrées, l’hydrographie et les empreintes des bâtiments
+d’OpenStreetMap. Le relief provient du RGE ALTI® de l’IGN dans les zones couvertes
+et de Terrain Tiles ailleurs.
+
+### Installer et générer
+
+1. Lance Minecraft Java **26.1.2** avec **Fabric Loader 0.19.3** ou plus récent et Java 25.
+2. Place le JAR de Minalac et [Fabric API pour 26.1.2](https://modrinth.com/mod/fabric-api/version/0.145.4%2B26.1.2) dans le dossier `mods`.
+3. Ouvre de préférence un monde plat de test en Créatif, avec les commandes activées.
+   En multijoueur, installe les deux JAR sur le serveur et lance la commande en tant qu’opérateur.
+4. Essaie `/minalac demo` pour voir hors ligne un quartier avec rails, viaduc, tunnel et bâtiments.
+   Pour une zone réelle, utilise par exemple `/minalac importer 48.853 2.3499 96`.
+   Le dernier nombre est le rayon en mètres, de 32 à 256. La zone est carrée, à l’échelle
+   d’environ un bloc par mètre, et se construit autour de ta position X/Z. Les blocs
+   existants sont remplacés dans la zone générée. Le chat indique la hauteur du sol central.
+5. Utilise `/minalac statut` pour suivre la construction. Ajoute une palette à la commande
+   pour choisir le style, par exemple `/minalac demo bretagne` ou
+   `/minalac importer 48.853 2.3499 96 bassin_parisien`. La touche Tab affiche les choix.
+
+### Détails de génération
+
+- Des chaussées de largeur variable, des marquages et des trottoirs surélevés
+  sont générés à partir des catégories et attributs de la voirie.
+- Les voies ferrées utilisent les formes de rails de Minecraft. Ponts et viaducs
+  ont des tabliers et des piles. Les tunnels sont creusés avec un revêtement et de l’éclairage.
+- Les bâtiments suivent leur emprise cartographiée dans OpenStreetMap quand elle est
+  disponible, y compris les cours des multipolygones complets. Le rendu ajoute
+  des étages, des entrées, des fenêtres, des fondations et des toits de formes variées.
+- Quatorze palettes régionales couvrent notamment la Bretagne, l’Alsace, les Alpes,
+  le Sud-Ouest, la Méditerranée, la Corse et plusieurs territoires d’outre-mer.
+  Une palette générale est aussi disponible. Les formes, hauteurs et matériaux
+  balisés dans OpenStreetMap priment sur les choix procéduraux pris en charge.
+
+Les détails de construction et les hauteurs des ouvrages sont estimés quand les
+données géographiques ne les renseignent pas. Une relation OpenStreetMap dont
+certains fragments sont absents de la réponse peut être omise. La génération
+importe une zone à la fois et l’import réel demande une connexion Internet.
+
+### Compiler le mod ou lancer les tests
+
+Avec Java 25, depuis la racine du dépôt.
+
+```sh
+./fabric/gradlew -p fabric build
+./fabric/gradlew -p fabric runGameTest
+```
+
+Le JAR installable se trouve dans `fabric/build/libs/`.
+
+Sources des données [OpenStreetMap, ODbL](https://www.openstreetmap.org/copyright),
+[IGN RGE ALTI®](https://geoservices.ign.fr/rgealti) et
+[Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
+
 ## Project Support
 
 Part of the developments concerning Minecraft® à la carte is funded and supported by the French Education Ministry, through the "Programme d'investissements d'avenir" (PIA).

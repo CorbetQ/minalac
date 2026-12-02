@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "minalac-test",
+  "version": "1.0.0",
+  "name": "Minalac GameTest",
+  "environment": "server",
+  "entrypoints": { "fabric-gametest": ["ign.minecraft.fabric.GenerationGameTest"] },
+  "depends": { "minalac": "*" }
+}
