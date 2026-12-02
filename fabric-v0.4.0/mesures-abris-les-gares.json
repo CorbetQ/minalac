@@ -1,0 +1,139 @@
+{
+  "site": "Angers · Les Gares, quais du tram",
+  "reference_avant": "Monde d’essai de la version 0.4.0, immédiatement avant le recalage du tablier et l’ajout de la verrière est.",
+  "sha256_monde_avant": "a1221f483b089011b2b38aa9eb587316aa04407dc157486eee1231b09f92a560",
+  "sha256_monde_apres": "b727763769735f87a0aa4f32658cbd7073246cef8ad795009c1a1c3bba6d4c26",
+  "mesures": "La clé archive désigne le monde avant la retouche. La clé plan désigne la géométrie lue dans l’archive jouable après la retouche. Les matériaux sont les identifiants Minecraft.",
+  "resultats": {
+    "ouest_osm_955616990": {
+      "archive": {
+        "light_blue_stained_glass": 58,
+        "iron_bars": 4,
+        "air": 3
+      },
+      "plan": {
+        "light_blue_stained_glass": 60,
+        "air": 5
+      }
+    },
+    "est_releve": {
+      "archive": {
+        "air": 81,
+        "smooth_stone_slab|bottom": 12,
+        "iron_bars": 5,
+        "stone_bricks": 33
+      },
+      "plan": {
+        "air": 8,
+        "light_blue_stained_glass": 123
+      }
+    },
+    "paires_rayons": {
+      "(93, 5)": {
+        "archive": "stone_bricks",
+        "plan": "air"
+      },
+      "(102, 5)": {
+        "archive": "stone_bricks",
+        "plan": "air"
+      }
+    },
+    "rayons_depuis_cliche": [
+      {
+        "image": [
+          -0.55,
+          0.65
+        ],
+        "archive": [
+          105,
+          52,
+          -5,
+          "light_gray_concrete"
+        ],
+        "plan": [
+          105,
+          52,
+          -5,
+          "light_gray_concrete"
+        ]
+      },
+      {
+        "image": [
+          0.7,
+          0.5
+        ],
+        "archive": [
+          87,
+          48,
+          -5,
+          "smooth_stone"
+        ],
+        "plan": [
+          87,
+          48,
+          -5,
+          "smooth_stone"
+        ]
+      },
+      {
+        "image": [
+          -0.32,
+          0.25
+        ],
+        "archive": [
+          99,
+          47,
+          -6,
+          "smooth_stone_slab|bottom"
+        ],
+        "plan": [
+          98,
+          47,
+          -7,
+          "light_blue_stained_glass"
+        ]
+      },
+      {
+        "image": [
+          -0.64,
+          0.15
+        ],
+        "archive": [
+          109,
+          47,
+          -4,
+          "gray_concrete"
+        ],
+        "plan": [
+          101,
+          47,
+          -8,
+          "light_blue_stained_glass"
+        ]
+      },
+      {
+        "image": [
+          0.26,
+          0.26
+        ],
+        "archive": null,
+        "plan": null
+      }
+    ],
+    "rails": {
+      "archive_avec_gabarit_libre": 478,
+      "plan_avec_gabarit_libre": 478,
+      "differences_geometrie_deux_blocs_libres": 0
+    },
+    "trajets_pietons": {
+      "parvis_10820003897_hall_quai_A_10820003893": true,
+      "parvis_10820003899_hall_quai_A_10820003894": true,
+      "hall_souterrain_vers_quai_BC": true,
+      "hall_souterrain_vers_quai_DE": true,
+      "approche_quai_tram_197501765": true,
+      "approche_quai_tram_835015304": true,
+      "sortie_gare_niveau_2_7794389922_vers_quai_tram_ouest": true,
+      "rue_de_letanduere_vers_quai_tram_est": true
+    }
+  }
+}
