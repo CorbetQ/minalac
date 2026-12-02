@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 final class GenerationPlan {
+    final ArrayList<RoadFurniture.Label> roadLabels = new ArrayList<>();
     final int radius;
     final int size;
     final int bottom;
@@ -21,6 +22,8 @@ final class GenerationPlan {
     final int anchorY;
     final String source;
     final double reliefScale;
+    private final Elevation elevation;
+    private final double centreElevation;
     final int[] ground;
     private final int[] preGradingGround;
     final int[] water;
@@ -40,6 +43,7 @@ final class GenerationPlan {
         var transport = Transport.prepare(plan, data.transport());
         new Buildings(plan, transport).render(data.buildings());
         transport.render();
+        RoadFurniture.render(plan, data.transport());
         SurveyedStructures.render(plan, transport);
         data.landscape().addDetails(plan, transport);
         return plan;
@@ -62,8 +66,9 @@ final class GenerationPlan {
         columns = new short[size * size][];
         id(Blocks.AIR.defaultBlockState());
 
-        Elevation elevation = data.elevation();
+        elevation = data.elevation();
         double centre = elevation.at(0, 0);
+        centreElevation = centre;
         double min = centre;
         double max = centre;
         for (double[] row : elevation.samples()) {
@@ -116,6 +121,14 @@ final class GenerationPlan {
     int surveyGround(int index) {
         return preGradingGround != null && preGradingGround[index] != Integer.MIN_VALUE
             ? preGradingGround[index] : ground[index];
+    }
+
+    double worldElevation(double metres) {
+        return anchorY + (metres - centreElevation) * reliefScale;
+    }
+
+    double terrainY(Point point) {
+        return worldElevation(elevation.at(point.x(), point.z()));
     }
 
     int groundAt(double x, double z) {

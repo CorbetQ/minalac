@@ -23,11 +23,22 @@ La commande `/minalac demo` fonctionne hors ligne. L’import géographique dema
 
 - Le terrain et les sommets du bâti sont échantillonnés sur la même grille, à environ un mètre par bloc. Les hauteurs LiDAR distinguent nef, tours, pans de toiture et auvents. En cas de couverture insuffisante, le mod s’appuie sur les hauteurs, étages et formes OSM puis sur la palette locale, dont celles du Val de Loire, du Pays basque, de Bourgogne et du Jura.
 - L’orthophoto guide les teintes des couvertures, chaussées et sols. Une photographie extérieure identifiée via OSM ou Wikidata affine les teintes des façades et de la maçonnerie. Les matériaux explicitement cartographiés ont priorité. La position des fenêtres et le dessin des portes restent estimés.
-- Les berges et les îles suivent les polygones hydrographiques. Les quais de gare, tabliers, chaussées, traversées piétonnes et trottoirs suivent les objets disponibles dans OSM. Les voies électrifiées reçoivent ballast, traverses et supports de caténaire. Les tunnels utilisent la couche et le tracé cartographiés, avec profondeur et revêtement estimés.
+- Les berges et les îles suivent les polygones hydrographiques. Les quais de gare, tabliers, chaussées, traversées piétonnes et trottoirs suivent les objets disponibles dans OSM. Les voies électrifiées reçoivent ballast, traverses et supports de caténaire. Pour les tunnels routiers, le mod utilise le profil altimétrique de la BD TOPO lorsqu’il est disponible. Ailleurs, il estime la profondeur à partir des entrées et du relief. Le revêtement intérieur est interprété.
 - Les jardins, places, parkings et talus se différencient au sol. La classification LiDAR et les hauteurs de sursol guident la canopée. Le générateur réserve les chaussées, les rails et les quais avant de placer la végétation.
 - Chaque import réel achevé écrit une fiche JSON dans `minalac/imports/` du monde, avec le repère géographique, l’échelle verticale, la couverture effective des rasters, les sources et les crédits photographiques. La date consignée est celle de récupération. Les sources peuvent correspondre à différentes campagnes.
 
 Hors couverture du MNT LiDAR, le relief utilise le RGE ALTI® puis Terrain Tiles. Les détails d’un ouvrage souterrain, d’une façade ou d’un cours d’eau dépendent des relevés disponibles. [LiDAR HD](https://geoservices.ign.fr/lidarhd) · [BD ORTHO®](https://geoservices.ign.fr/bdortho) · [BD TOPO®](https://geoservices.ign.fr/bdtopo) · [RGE ALTI®](https://geoservices.ign.fr/rgealti) · [OpenStreetMap](https://www.openstreetmap.org/copyright) · [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
+
+### Ouvrages routiers complexes dans la version 0.3.0
+
+Dans la couverture IGN, le générateur rapproche les axes OSM des tronçons routiers en trois dimensions de la BD TOPO. Il tient compte du sens de circulation, de la direction, de la position au-dessus ou au-dessous du sol et de la proximité. L’altitude de la chaussée sous un ouvrage peut ainsi être différente de la surface mesurée par le LiDAR. Les identifiants des tronçons retenus et les sources des observations photographiques sont enregistrés dans la fiche d’import du monde.
+
+Deux commandes permettent de reprendre les secteurs testés autour d’Angers. Utilise deux mondes créatifs ou des emplacements distincts.
+
+- Tête ouest de la tranchée couverte d’Avrillé, avec approche à l’air libre et deux tubes. `/minalac importer 47.49062 -0.59120 160`
+- Viaduc de la Maine et bretelle de l’échangeur de la sortie 15. `/minalac importer 47.49110 -0.54225 160`
+
+Les profils de tunnels, les raccordements, les tabliers et les marquages s’appliquent aux ouvrages compatibles. À ces deux endroits, un relevé complémentaire tiré des photos et de l’orthophoto précise le séparateur, le portique, ainsi que l’aspect et les portées du viaduc. Les hauteurs du mobilier et le dessin des panneaux sont interprétés à l’échelle des blocs. [Observations géolocalisées](fabric/src/main/resources/minalac/road-observations.geojson) · [Dossier technique du viaduc, p. 31–32](https://www.infociments.fr/sites/default/files/article/fichier/CM-OA-2007_0.pdf#page=31)
 
 ### Compiler le mod ou lancer les tests
 

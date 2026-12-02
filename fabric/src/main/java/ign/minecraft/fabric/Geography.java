@@ -36,7 +36,11 @@ final class Geography {
         }
     }
 
-    record Feature(long id, Map<String, String> tags, List<Point> line, List<List<Point>> holes) {
+    record Feature(long id, Map<String, String> tags, List<Point> line, List<List<Point>> holes, RoadSurvey roadSurvey) {
+        Feature(long id, Map<String, String> tags, List<Point> line, List<List<Point>> holes) {
+            this(id, tags, line, holes, null);
+        }
+
         Feature(long id, Map<String, String> tags, List<Point> line) {
             this(id, tags, line, List.of());
         }

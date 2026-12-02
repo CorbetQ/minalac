@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "name": "Minalac GameTest",
   "environment": "server",
-  "entrypoints": { "fabric-gametest": ["ign.minecraft.fabric.GenerationGameTest", "ign.minecraft.fabric.BuildingSurveyGameTest", "ign.minecraft.fabric.TransportGameTest", "ign.minecraft.fabric.RailVegetationGameTest"] },
+  "entrypoints": { "fabric-gametest": ["ign.minecraft.fabric.GenerationGameTest", "ign.minecraft.fabric.RoadFurnitureGameTest", "ign.minecraft.fabric.BuildingSurveyGameTest", "ign.minecraft.fabric.TransportGameTest", "ign.minecraft.fabric.InterchangeGameTest", "ign.minecraft.fabric.RailVegetationGameTest"] },
   "depends": { "minalac": "*" }
 }

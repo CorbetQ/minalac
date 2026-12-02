@@ -12,7 +12,7 @@ final class GeoHttp {
         var connection = (HttpURLConnection) uri.toURL().openConnection();
         connection.setConnectTimeout(8_000);
         connection.setReadTimeout(15_000);
-        connection.setRequestProperty("User-Agent", "Minalac-Fabric/0.2 (+https://github.com/ignfab-minalac/minalac)");
+        connection.setRequestProperty("User-Agent", "Minalac-Fabric/0.3 (+https://github.com/ignfab-minalac/minalac)");
         try {
             if (connection.getResponseCode() != 200) {
                 throw new IOException(uri.getHost() + " HTTP " + connection.getResponseCode());

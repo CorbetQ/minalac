@@ -1,0 +1,146 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": -970000001,
+      "properties": {
+        "man_made": "gantry",
+        "height": "6",
+        "panel:facing_yaw": "-90",
+        "panel:left": "ANGERS centre|C.H.U.|↓   ↓",
+        "panel:right": "Centre|commercial|Centre de gros|↗",
+        "source:observation": "IGN BD ORTHO, vol du 15 mai 2025 et mw014, Panoramax IGN, 8 mai 2026, Licence Ouverte 2.0 · https://panoramax.ign.fr/?pic=6ba59da6-1aec-474e-87a7-56d21dd38bcf"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -0.54174158,
+            47.49112608
+          ],
+          [
+            -0.54176687,
+            47.49124209
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.54225,
+          47.4911
+        ]
+      },
+      "properties": {
+        "osm:way": "44358669",
+        "bridge:material": "steel",
+        "bridge:colour": "blue",
+        "source:observation": "IGN BD ORTHO, vol du 15 mai 2025 et mw014, Panoramax IGN, 8 mai 2026, Licence Ouverte 2.0 · https://panoramax.ign.fr/?pic=6ba59da6-1aec-474e-87a7-56d21dd38bcf · Portées et matériaux, Construction moderne, ouvrages d’art 2007, p. 31–32 · https://www.infociments.fr/sites/default/files/article/fichier/CM-OA-2007_0.pdf#page=31",
+        "bridge:span:length": "63",
+        "bridge:end_span:length": "44",
+        "bridge:spans": "9",
+        "bridge:support:material": "concrete"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -0.54225,
+          47.4911
+        ]
+      },
+      "properties": {
+        "osm:way": "44358671",
+        "bridge:material": "steel",
+        "bridge:colour": "blue",
+        "source:observation": "IGN BD ORTHO, vol du 15 mai 2025 et mw014, Panoramax IGN, 8 mai 2026, Licence Ouverte 2.0 · https://panoramax.ign.fr/?pic=6ba59da6-1aec-474e-87a7-56d21dd38bcf · Portées et matériaux, Construction moderne, ouvrages d’art 2007, p. 31–32 · https://www.infociments.fr/sites/default/files/article/fichier/CM-OA-2007_0.pdf#page=31",
+        "bridge:span:length": "63",
+        "bridge:end_span:length": "44",
+        "bridge:spans": "9",
+        "bridge:support:material": "concrete"
+      }
+    },
+    {
+      "type": "Feature",
+      "id": -970000002,
+      "properties": {
+        "barrier": "guard_rail",
+        "source:observation": "IGN BD ORTHO, vol du 16 mai 2025 et Llann Wé², 9 avril 2015, CC BY 3.0 · https://commons.wikimedia.org/wiki/File:WV0004-A11_Angers_TrancheeCouverte_OuestEst.ogv"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -0.59333614,
+            47.49132147
+          ],
+          [
+            -0.59306995,
+            47.49122165
+          ],
+          [
+            -0.59280377,
+            47.49112362
+          ],
+          [
+            -0.59253758,
+            47.49103189
+          ],
+          [
+            -0.5922714,
+            47.49093926
+          ],
+          [
+            -0.59200521,
+            47.49085562
+          ],
+          [
+            -0.59187877,
+            47.49081785
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": -970000003,
+      "properties": {
+        "barrier": "jersey_barrier",
+        "source:observation": "IGN BD ORTHO, vol du 16 mai 2025 et Llann Wé², 9 avril 2015, CC BY 3.0 · https://commons.wikimedia.org/wiki/File:WV0004-A11_Angers_TrancheeCouverte_OuestEst.ogv",
+        "height:start": "1",
+        "height:end": "5"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -0.59187877,
+            47.49081785
+          ],
+          [
+            -0.59173902,
+            47.49077648
+          ],
+          [
+            -0.59147284,
+            47.49069914
+          ],
+          [
+            -0.5912732,
+            47.49064338
+          ],
+          [
+            -0.59108022,
+            47.49059302
+          ]
+        ]
+      }
+    }
+  ]
+}

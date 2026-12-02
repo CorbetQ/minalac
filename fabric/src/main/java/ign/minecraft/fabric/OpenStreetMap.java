@@ -184,7 +184,7 @@ final class OpenStreetMap {
             }
             boolean transportLine = !"yes".equals(feature.tag("area"))
                 && (ROADS.contains(feature.tag("highway")) || RAIL.contains(feature.tag("railway")));
-            if (transportLine || !transportWays.contains(way.id()) && (isPlatform(way.tags())
+            if (transportLine || RoadFurniture.accepts(feature) || !transportWays.contains(way.id()) && (isPlatform(way.tags())
                 || closed && isTransportArea(way.tags()))) {
                 transport.add(feature);
             }

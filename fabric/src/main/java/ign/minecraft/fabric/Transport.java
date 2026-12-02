@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RailBlock;
 import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.block.state.properties.WallSide;
 
 final class Transport {
     private static final Set<String> PATHS = Set.of("track", "footway", "path", "steps", "bridleway", "cycleway", "pedestrian");
@@ -23,7 +24,17 @@ final class Transport {
     private static final int EMPTY = Integer.MIN_VALUE;
 
     private record Road(Block surface, double halfWidth, boolean leftWalk, boolean rightWalk,
-                        boolean marks, boolean motorway, int priority) {}
+                        boolean marks, boolean motorway, int priority, int lanes) {
+        boolean divider(double distance) {
+            double travel = Math.min(halfWidth * 2, lanes * 3.5);
+            for (int lane = 1; lane < lanes; lane++) {
+                double offset = travel * Math.abs(2 * lane - lanes) / (2 * lanes);
+                double delta = distance - offset;
+                if (delta > -0.5 && delta <= 0.5) return true;
+            }
+            return false;
+        }
+    }
     private record Route(Feature feature, int level, boolean viaduct, boolean rail, Road road, double length,
                          int startY, int endY, BridgeProfile profile, Feature outline, Block masonry) {}
     private record Cell(Route route, int y, double distance, double progress, boolean walk, boolean edge,
@@ -40,6 +51,7 @@ final class Transport {
     private final boolean[] junctions;
     private final boolean[] fittings;
     private final TransportSurfaces surfaces;
+    private final TunnelProfiles tunnels;
     private final List<Feature> streetFurniture = new ArrayList<>();
 
     private Transport(GenerationPlan plan, List<Feature> features) {
@@ -49,11 +61,13 @@ final class Transport {
         junctions = new boolean[plan.ground.length];
         fittings = new boolean[plan.ground.length];
         surfaces = new TransportSurfaces(plan, features);
+        tunnels = new TunnelProfiles(plan, features);
     }
 
     static Transport prepare(GenerationPlan plan, List<Feature> features) {
         var transport = new Transport(plan, features);
         for (Feature feature : features.stream().sorted(Comparator.comparingLong(Feature::id)).toList()) {
+            if (RoadFurniture.accepts(feature)) continue;
             if (feature.line().size() == 1) {
                 transport.streetFurniture.add(feature);
                 continue;
@@ -79,7 +93,7 @@ final class Transport {
             int endY = plan.groundAt(end.x(), end.z());
             double length = Raster.length(line);
             if (length <= 0) continue;
-            BridgeProfile profile = layer > 0 ? BridgeProfile.sample(plan, feature, length, startY, endY, layer, viaduct) : null;
+            BridgeProfile profile = layer > 0 ? BridgeProfile.sample(plan, feature, layer, viaduct) : null;
             Feature outline = layer > 0 && !rail ? transport.surfaces.deckFor(feature, layer) : null;
             var route = new Route(feature, layer, viaduct, rail, rail ? null : transport.road(feature), length,
                 startY, endY, profile, outline, layer > 0 ? transport.masonry(feature, outline) : Blocks.STONE_BRICKS);
@@ -91,6 +105,7 @@ final class Transport {
             }
         }
         transport.surfaces.prepareGround(transport.railCorridor);
+        transport.closeTwinBores();
         transport.markCrossings();
         return transport;
     }
@@ -109,7 +124,9 @@ final class Transport {
         if (material.equals("brick")) return Blocks.BRICKS;
         if (material.equals("wood")) return Blocks.STRIPPED_OAK_WOOD;
         if (material.equals("concrete")) return Blocks.POLISHED_ANDESITE;
-        if (material.equals("steel") || material.equals("metal")) return Blocks.GRAY_CONCRETE;
+        if (material.equals("steel") || material.equals("metal")) {
+            return feature.tag("bridge:colour").equals("blue") ? Blocks.BLUE_CONCRETE : Blocks.GRAY_CONCRETE;
+        }
         int rgb = plan.imagery.facadeRgb(feature);
         if (rgb < 0 && outline != null) rgb = plan.imagery.facadeRgb(outline);
         if (rgb < 0) return Blocks.STONE_BRICKS;
@@ -137,7 +154,10 @@ final class Transport {
             default -> 4;
         };
         int lanes = feature.numeric("lanes", 0, 0, 8);
-        int width = feature.numeric("width", lanes == 0 ? fallback : Math.min(lanes * 3, 22), 1, 22);
+        double surveyWidth = feature.roadSurvey() == null ? Double.NaN : feature.roadSurvey().width();
+        double width = Double.isFinite(surveyWidth) && surveyWidth >= 1 && surveyWidth <= 30 ? surveyWidth
+            : feature.numeric("width", lanes == 0 ? fallback : Math.min(lanes * 3, 22), 1, 22);
+        if (motorway && Double.isFinite(surveyWidth)) width = Math.max(width, 3 * lanes);
         boolean implicitWalk = URBAN.contains(highway) && feature.tag("sidewalk").isEmpty();
         String sidewalk = feature.tag("sidewalk");
         boolean left = !motorway && !path && (implicitWalk || sidewalk.equals("left") || sidewalk.equals("both")
@@ -163,7 +183,8 @@ final class Transport {
         boolean marks = material == Blocks.GRAY_CONCRETE && width >= 6 && !Set.of("residential", "living_street", "service").contains(highway)
             && (lanes >= 2 || !feature.tag("oneway").equals("yes")) && !feature.tag("lane_markings").equals("no");
         if (material == Blocks.GRAY_CONCRETE || (path && surface.isEmpty())) {
-            int rgb = plan.imagery.roadRgb(feature);
+            // The orthophoto sees the cover rather than the pavement below it.
+            int rgb = tunnels.profile(feature) == null ? plan.imagery.roadRgb(feature) : -1;
             if (rgb >= 0) {
                 int r = rgb >> 16 & 255;
                 int g = rgb >> 8 & 255;
@@ -173,15 +194,18 @@ final class Transport {
                 else if (path && surface.isEmpty() && r > b * 1.22 && r > 115) material = Blocks.PACKED_MUD;
             }
         }
-        return new Road(material, (width - 0.1) / 2, left, right, marks, motorway, path ? 1 : fallback);
+        return new Road(material, width / 2, left, right, marks, motorway, path ? 1 : fallback, Math.max(lanes, 2));
     }
 
     private void prepareRoad(Route route) {
         Road road = route.road();
         double edge = road.halfWidth() + (road.leftWalk() || road.rightWalk() ? 2 : 0);
         Cell[] layer = layers.computeIfAbsent(route.level(), key -> new Cell[plan.ground.length]);
-        for (var segment : Raster.segments(route.feature().line(), plan.radius + edge + 1)) {
-            var bounds = segment.bounds(plan.radius, edge + 1);
+        var tunnel = route.level() < 0 ? tunnels.profile(route.feature()) : null;
+        // Outside the carriageway, reserve the service kerbs and concrete shell of a bore.
+        double searchWidth = edge + (tunnel != null || tunnels.hasApproach(route.feature()) ? 4 : 1);
+        for (var segment : Raster.segments(route.feature().line(), plan.radius + searchWidth)) {
+            var bounds = segment.bounds(plan.radius, searchWidth);
             double dx = segment.b().x() - segment.a().x();
             double dz = segment.b().z() - segment.a().z();
             double angle = Math.atan2(dz, dx);
@@ -192,11 +216,18 @@ final class Transport {
                     double distance = Math.hypot(x - point.x(), z - point.z());
                     boolean left = dx * (z - point.z()) - dz * (x - point.x()) < 0;
                     boolean walk = distance > road.halfWidth() && (left ? road.leftWalk() : road.rightWalk());
-                    double width = road.halfWidth() + (walk ? 2 : 0);
-                    if (distance > width) {
-                        continue;
-                    }
                     double progress = segment.offset() + fraction * segment.length();
+                    var approach = route.level() == 0 ? tunnels.approach(route.feature(), progress) : null;
+                    boolean portalSection = tunnel != null || approach != null;
+                    double width = road.halfWidth() + (walk ? 2 : 0);
+                    if (portalSection) {
+                        // Sidewalls lie outside both traffic lanes. Closing a way's rounded cap would seal the mouth.
+                        width = road.halfWidth() + 2.4;
+                        if (progress < 0.001 && TunnelProfiles.outsideEnd(segment, fraction, x, z, true)
+                                || progress > route.length() - 0.001 && TunnelProfiles.outsideEnd(segment, fraction, x, z, false)) continue;
+                        walk = distance > road.halfWidth();
+                    }
+                    if (distance > width || !portalSection && distance == width && left) continue;
                     int y = deck(route, point, progress);
                     int index = plan.index(x, z);
                     if (route.level() == 0 && route.feature().tag("footway").equals("crossing") && progress % 3 < 1.5) {
@@ -211,9 +242,10 @@ final class Transport {
                     if (old != null && !takesPrecedence(road, walk, distance, old)) {
                         continue;
                     }
-                    boolean guard = distance >= width - 0.9;
+                    boolean guard = distance >= width - (portalSection ? 1.4 : 0.9);
                     boolean portal = Math.min(progress, route.length() - progress) < 2;
                     layer[index] = new Cell(route, y, distance, progress, walk, guard, portal, angle);
+                    if (tunnel != null && tunnels.fromHead(tunnel, progress) < 3) fittings[index] = true;
                     if (route.level() == 0) {
                         plan.roadDeck[index] = y;
                     } else if (route.level() > 0) {
@@ -246,17 +278,47 @@ final class Transport {
                 }
             }
             if (point == null || distance > route.road().halfWidth() + 10) return;
-            boolean walk = distance > route.road().halfWidth();
+            boolean walk = !route.road().motorway() && distance > route.road().halfWidth();
             boolean edge = false;
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 if (!TransportSurfaces.inside(outline, x + side.getStepX(), z + side.getStepZ())) edge = true;
             }
             boolean atEnd = Math.min(progress, route.length() - progress) < 3;
             Cell previous = cells[index];
-            if (previous != null && previous.route().outline() == outline && !previous.walk() && walk) return;
+            if (previous != null && previous.route().outline() == outline
+                && (!previous.walk() && walk || previous.walk() == walk && previous.distance() < distance)) return;
             cells[index] = new Cell(route, deck(route, point, progress), distance, progress, walk, edge && !atEnd, atEnd, angle);
             surfaces.mark(index);
         });
+    }
+
+    /** Adjacent parallel bores can share one concrete wall where their service kerbs overlap. */
+    private void closeTwinBores() {
+        for (var entry : layers.entrySet()) {
+            if (entry.getKey() >= 0) continue;
+            Cell[] cells = entry.getValue();
+            for (int i = 0; i < cells.length; i++) {
+                if (cells[i] == null) continue;
+                if (i % plan.size > 0) separateBores(cells, i - 1, i);
+                if (i >= plan.size) separateBores(cells, i - plan.size, i);
+            }
+        }
+    }
+
+    private static void separateBores(Cell[] cells, int i, int j) {
+        Cell a = cells[i], b = cells[j];
+        if (a == null || b == null || a.route() == b.route() || a.edge() || b.edge()
+                || Math.abs(a.y() - b.y()) > 2 || Math.cos(a.angle() - b.angle()) > -0.85) return;
+        Feature first = a.route().feature(), second = b.route().feature();
+        if (!first.tag("oneway").equals("yes") || !second.tag("oneway").equals("yes")
+                || !first.tag("highway").equals(second.tag("highway"))
+                || !first.tag("ref").equals(second.tag("ref"))) return;
+        double sideA = a.distance() - a.route().road().halfWidth();
+        double sideB = b.distance() - b.route().road().halfWidth();
+        if (sideA < -1.5 || sideB < -1.5) return;
+        int target = sideA > sideB ? i : j;
+        Cell c = cells[target];
+        cells[target] = new Cell(c.route(), c.y(), c.distance(), c.progress(), true, true, c.portal(), c.angle());
     }
 
     private void markCrossings() {
@@ -294,20 +356,32 @@ final class Transport {
     }
 
     private int deck(Route route, Point point, double progress) {
+        if (route.level() < 0) {
+            var tunnel = tunnels.profile(route.feature());
+            if (tunnel != null) return tunnels.floor(tunnel, point, progress);
+        }
+        var approach = route.level() == 0 ? tunnels.approach(route.feature(), progress) : null;
+        if (approach != null) {
+            double d = approach.distance(progress);
+            double grade = approach.portal().floor() - d * approach.portal().gradient();
+            return (int) Math.round(lerp(Math.clamp((d - 4) / 12, 0, 1), grade, plan.terrainY(point)));
+        }
         int terrain = plan.groundAt(point.x(), point.z());
         if (route.level() == 0) {
+            if (route.road() != null && route.road().motorway() && route.feature().roadSurvey() != null) {
+                double metres = route.feature().roadSurvey().elevationAt(point);
+                if (Double.isFinite(metres)) return (int) Math.round(Math.clamp(plan.worldElevation(metres), terrain - 3.0, terrain + 3.0));
+            }
             return terrain;
         }
         double fraction = route.length() == 0 ? 0 : progress / route.length();
         double grade = lerp(fraction, route.startY(), route.endY());
         double fromEnd = Math.min(progress, route.length() - progress);
         if (route.level() > 0) {
-            return route.profile().deck(grade, fromEnd, route.rail());
+            return route.profile().deck(progress, grade, fromEnd, route.rail());
         }
-        int depth = 7 + (-route.level() - 1) * 3;
-        double ramp = Math.clamp(fromEnd / (route.rail() ? 24 : 14), 0, 1);
-        double interior = Math.min(terrain - 6, grade - depth);
-        return (int) Math.round(lerp(ramp, grade, Math.max(plan.bottom, interior)));
+        // A negative stacking order alone supplies no vertical measurement.
+        return terrain;
     }
 
     void render() {
@@ -323,7 +397,10 @@ final class Transport {
             layouts.forEach(this::renderBallast);
             layouts.forEach(this::renderTracks);
             layouts.forEach(this::electrification);
-            if (level > 0) railings(cells);
+            if (level > 0) {
+                railings(cells);
+                motorwayMedian(cells);
+            }
         }
         for (Feature node : streetFurniture) {
             if (!node.tag("highway").equals("street_lamp")) continue;
@@ -348,11 +425,74 @@ final class Transport {
         }
     }
 
+    /** The interface between opposite OSM carriageways on one surveyed bridge footprint. */
+    private void motorwayMedian(Cell[] cells) {
+        int n = plan.size;
+        boolean[] median = new boolean[cells.length];
+        for (int i = 0; i < cells.length; i++) {
+            Cell c = cells[i];
+            if (c == null || !medianCarriageway(c.route())) continue;
+            int x = i % n;
+            median[i] = x > 0 && oppositeCarriageway(c, cells[i - 1]) || x + 1 < n && oppositeCarriageway(c, cells[i + 1])
+                || i >= n && oppositeCarriageway(c, cells[i - n]) || i + n < cells.length && oppositeCarriageway(c, cells[i + n]);
+        }
+        // A wall needs a shared face to connect. Turn diagonal pixel contacts into fine, continuous elbows.
+        for (int i = 0; i + n + 1 < cells.length; i++) {
+            if (i % n == n - 1) continue;
+            int a = i, b = i + 1, c = i + n, d = c + 1;
+            if (median[a] && median[d] && !median[b] && !median[c]) joinMedian(cells, median, a, b, c);
+            else if (median[b] && median[c] && !median[a] && !median[d]) joinMedian(cells, median, b, a, d);
+        }
+        for (int i = 0; i < median.length; i++) {
+            if (!median[i]) continue;
+            boolean west = i % n > 0 && median[i - 1], east = i % n < n - 1 && median[i + 1];
+            boolean north = i >= n && median[i - n], south = i + n < median.length && median[i + n];
+            var wall = Blocks.ANDESITE_WALL.defaultBlockState()
+                .setValue(BlockStateProperties.WEST_WALL, west ? WallSide.LOW : WallSide.NONE)
+                .setValue(BlockStateProperties.EAST_WALL, east ? WallSide.LOW : WallSide.NONE)
+                .setValue(BlockStateProperties.NORTH_WALL, north ? WallSide.LOW : WallSide.NONE)
+                .setValue(BlockStateProperties.SOUTH_WALL, south ? WallSide.LOW : WallSide.NONE)
+                .setValue(BlockStateProperties.UP, !west && !east && !north && !south);
+            plan.put(i, cells[i].y() + 1, wall);
+        }
+    }
+
+    private static void joinMedian(Cell[] cells, boolean[] median, int from, int first, int second) {
+        Cell a = cells[first], b = cells[second];
+        Feature outline = cells[from].route().outline();
+        boolean fitsA = a != null && a.route().outline() == outline && medianCarriageway(a.route());
+        boolean fitsB = b != null && b.route().outline() == outline && medianCarriageway(b.route());
+        if (fitsA && (!fitsB || a.distance() >= b.distance())) median[first] = true;
+        else if (fitsB) median[second] = true;
+    }
+
+    private static boolean medianCarriageway(Route route) {
+        String road = route.feature().tag("highway");
+        String flow = route.feature().tag("oneway");
+        return route.outline() != null && (road.equals("motorway") || road.equals("trunk"))
+            && (flow.equals("yes") || flow.equals("1") || flow.equals("true") || flow.equals("-1") || flow.isEmpty() && road.equals("motorway"))
+            && !route.feature().tag("divider").equals("no");
+    }
+
+    private static boolean oppositeCarriageway(Cell a, Cell b) {
+        if (b == null || a.route().outline() != b.route().outline() || a.route().feature().id() >= b.route().feature().id()
+                || !medianCarriageway(b.route()) || Math.abs(a.y() - b.y()) > 1
+                || Math.min(a.distance(), b.distance()) < 2 || Math.abs(a.distance() - b.distance()) > 2) return false;
+        int direction = a.route().feature().tag("oneway").equals("-1") == b.route().feature().tag("oneway").equals("-1") ? 1 : -1;
+        return Math.cos(a.angle() - b.angle()) * direction < -0.85;
+    }
+
+    private boolean exposedEdge(Cell[] cells, int index) {
+        int n = plan.size, x = index % n;
+        return x > 0 && cells[index - 1] == null || x + 1 < n && cells[index + 1] == null
+            || index >= n && cells[index - n] == null || index + n < cells.length && cells[index + n] == null;
+    }
+
     private void railings(Cell[] cells) {
         boolean[] edge = new boolean[cells.length];
         for (int i = 0; i < cells.length; i++) {
             Cell c = cells[i];
-            edge[i] = c != null && c.edge() && !c.portal() && c.y() > plan.ground[i] + 1;
+            edge[i] = c != null && c.edge() && !c.portal() && c.y() > plan.ground[i] + 1 && exposedEdge(cells, i);
         }
         // Diagonal pixel edges only touch at their corners. Join each pair through the outside cell.
         int n = plan.size;
@@ -393,6 +533,15 @@ final class Transport {
     private void renderRoad(int index, Cell cell) {
         Route route = cell.route();
         int y = cell.y();
+        var tunnel = route.level() < 0 ? tunnels.profile(route.feature()) : null;
+        var approach = route.level() == 0 ? tunnels.approach(route.feature(), cell.progress()) : null;
+        if (tunnel != null || approach != null) {
+            double head = tunnel != null ? tunnels.fromHead(tunnel, cell.progress())
+                : -approach.distance(cell.progress()) - approach.portal().coverStart();
+            int clearance = tunnel != null ? tunnel.clearance() : approach.portal().clearance();
+            renderPortalSection(index, cell, head, clearance);
+            return;
+        }
         if (route.level() < 0) {
             bore(index, y, cell.edge() && !cell.portal(), cell.edge() && ((int) cell.progress() % 9 == 0));
         } else if (route.level() > 0) {
@@ -406,39 +555,138 @@ final class Transport {
             surface = Blocks.ANDESITE;
         }
         boolean zebra = route.level() == 0 && crossings[index] && road.priority() > 1;
-        if (!cell.walk() && (zebra || (cell.distance() <= 0.5 && road.marks() && !junctions[index] && cell.progress() % 12 < 3.2)
-            || (road.motorway() && cell.edge()))) {
-            surface = Blocks.WHITE_CONCRETE;
+        if (!cell.walk()) {
+            boolean dashed = road.marks() && (route.level() != 0 || !junctions[index]) && cell.progress() % 12 < 3.2
+                && road.divider(cell.distance());
+            if (zebra || dashed) surface = Blocks.WHITE_CONCRETE;
+            else if (road.motorway() && cell.edge() && exposedEdge(layers.get(route.level()), index)) {
+                // A painted edge is much narrower than a metre. Keep the asphalt visible at block resolution.
+                surface = Blocks.LIGHT_GRAY_CONCRETE;
+            }
         }
         plan.put(index, y, cell.walk() ? Blocks.STONE_BRICKS : surface);
         if (cell.walk()) {
             plan.put(index, y + 1, Blocks.SMOOTH_STONE_SLAB);
+        } else if (route.level() == 0 && tunnels.hasApproach(route.feature()) && halfStep(index, cell)) {
+            plan.put(index, y + 1, rampSlab(surface));
         }
+    }
+
+    private static Block rampSlab(Block pavement) {
+        if (pavement == Blocks.WHITE_CONCRETE) return Blocks.SMOOTH_QUARTZ_SLAB;
+        if (pavement == Blocks.LIGHT_GRAY_CONCRETE) return Blocks.POLISHED_ANDESITE_SLAB;
+        return Blocks.POLISHED_DEEPSLATE_SLAB;
+    }
+
+    private boolean halfStep(int index, Cell cell) {
+        if (cell.walk() || cell.route().road().priority() <= 1) return false;
+        Cell[] cells = layers.get(cell.route().level());
+        int n = plan.size;
+        return index % n > 0 && nextLevel(cell, cells[index - 1])
+            || index % n < n - 1 && nextLevel(cell, cells[index + 1])
+            || index >= n && nextLevel(cell, cells[index - n])
+            || index + n < cells.length && nextLevel(cell, cells[index + n]);
+    }
+
+    private static boolean nextLevel(Cell cell, Cell neighbor) {
+        return neighbor != null && !neighbor.walk() && cell.route() == neighbor.route() && neighbor.y() == cell.y() + 1;
     }
 
     private void pier(int index, Route route, int y, double progress, double distance) {
         int ground = plan.ground[index];
-        int spans = Math.max(1, (int) Math.round(route.length() / (route.viaduct() ? 20 : 26)));
-        double interval = route.length() / spans;
+        Feature feature = route.feature();
+        String structure = feature.tag("bridge:structure");
+        if (structure.isEmpty() && route.outline() != null) structure = route.outline().tag("bridge:structure");
+        boolean beam = structure.equals("beam");
         Block material = route.masonry();
-        plan.put(index, y - 1, material);
-        double span = progress % interval;
-        if (plan.roadDeck[index] != EMPTY || railCorridor[index] || y <= ground + 1) {
-            return;
+        Block support = beam || feature.tag("bridge:support:material").equals("concrete") ? Blocks.SMOOTH_STONE : material;
+        plan.put(index, y - 1, beam && distance >= 1.15 ? Blocks.SMOOTH_STONE : material);
+
+        // BD TOPO supplies the deck grade. The underside must also leave every lower carriageway open.
+        boolean lowerRoad = plan.roadDeck[index] != EMPTY || railCorridor[index];
+        for (int level = 1; level < route.level(); level++) {
+            Cell[] lower = layers.get(level);
+            lowerRoad |= lower != null && lower[index] != null;
         }
-        boolean archDeck = route.viaduct() || route.outline() != null && route.outline().tag("bridge:structure").equals("arch");
+        if (beam && distance < 1.15 && (!lowerRoad || plan.roadDeck[index] != EMPTY && y - plan.roadDeck[index] >= 7)) {
+            plan.put(index, y - 2, material);
+        }
+        if (lowerRoad || y <= ground + 1) return;
+
+        int typical = feature.numeric("bridge:span:length", route.viaduct() ? 20 : 26, 4, 500);
+        int spans = feature.numeric("bridge:spans", Math.max(1, (int) Math.round(route.length() / typical)), 1, 200);
+        int endSpan = feature.numeric("bridge:end_span:length", typical, 3, 500);
+        double length = route.length();
+        double edge = Math.min(progress, length - progress);
+        // Equal end spans place supports consistently on opposite-direction carriageways.
+        double interval = length / (Math.max(0, spans - 2) + 2.0 * endSpan / typical);
+        double endLength = spans == 1 ? length : interval * endSpan / typical;
+        double span = edge < endLength ? edge : (edge - endLength) % interval;
+        double localLength = edge < endLength ? endLength : interval;
+        boolean archDeck = structure.equals("arch") || route.viaduct() && structure.isEmpty();
         if (archDeck && y - ground > 5) {
             int rise = Math.min(7, y - ground - 3);
-            double offset = 2 * span / interval - 1;
+            double offset = 2 * span / localLength - 1;
             double arch = Math.sqrt(Math.max(0, 1 - offset * offset));
             plan.fill(index, y - 2 - (int) Math.round(rise * (1 - arch)), y - 2, material);
         }
         double pierWidth = route.rail() ? 1.2 : Math.max(1.3, route.road().halfWidth() - 0.6);
-        if (distance <= pierWidth && Math.min(span, interval - span) < 1.15) {
+        if (distance <= pierWidth && Math.min(span, localLength - span) < 1.15) {
             int foundation = plan.water[index] == EMPTY ? ground : plan.waterFloorAt(index);
-            plan.fill(index, foundation, y - 2, material);
-            if (route.viaduct()) {
-                plan.put(index, y - 2, Blocks.CHISELED_STONE_BRICKS);
+            if (beam) {
+                if (distance <= pierWidth * 0.65) plan.fill(index, foundation, y - 3, support);
+                plan.fill(index, y - 3, y - 2, support);
+            } else {
+                plan.fill(index, foundation, y - 2, support);
+            }
+            if (route.viaduct() && !beam) plan.put(index, y - 2, Blocks.CHISELED_STONE_BRICKS);
+        }
+    }
+
+    private void renderPortalSection(int index, Cell cell, double head, int clearance) {
+        Road road = cell.route().road();
+        int y = cell.y();
+        boolean ramp = halfStep(index, cell);
+        int roof = y + clearance + 1 + (ramp ? 1 : 0);
+        int ground = plan.ground[index];
+        boolean covered = head >= 0;
+        boolean jamb = head >= -1 && head < 2;
+        plan.fill(index, ground, y - 2, Blocks.STONE);
+        plan.put(index, y - 1, Blocks.POLISHED_ANDESITE);
+        if (!covered) plan.fill(index, y + 1, Math.max(ground, roof), Blocks.AIR);
+        if (cell.edge()) {
+            int top = roof;
+            if (!covered && !jamb) {
+                // In the open trench, retain the actual bank outside the road. Taper only the exposed wing.
+                int x = index % plan.size - plan.radius, z = index / plan.size - plan.radius;
+                double nx = -Math.sin(cell.angle()), nz = Math.cos(cell.angle());
+                int outside = Math.max(plan.groundAt(x + nx * 2, z + nz * 2),
+                    plan.groundAt(x - nx * 2, z - nz * 2));
+                int wing = road.motorway() ? Math.max(0, (int) Math.round(clearance * (1 + head / 16))) : 0;
+                top = Math.clamp(Math.max(outside, y + wing), y, roof);
+            }
+            plan.put(index, y, Blocks.POLISHED_ANDESITE);
+            plan.fill(index, y + 1, Math.min(top,y + 1), Blocks.SMOOTH_STONE);
+            plan.fill(index, y + 2, top, jamb ? Blocks.POLISHED_DIORITE : Blocks.LIGHT_GRAY_CONCRETE);
+        } else {
+            plan.fill(index, y + 1, roof - 1, Blocks.AIR);
+            boolean divider = road.marks() && road.divider(cell.distance()) && cell.progress() % 12 < 3.2;
+            boolean margin = road.motorway() && Math.abs(cell.distance() - (road.halfWidth() - 0.8)) <= 0.45;
+            Block pavement = cell.walk() ? Blocks.POLISHED_ANDESITE : divider ? Blocks.WHITE_CONCRETE
+                : margin ? Blocks.LIGHT_GRAY_CONCRETE : road.surface();
+            plan.put(index, y, pavement);
+            if (cell.walk()) plan.put(index, y + 1, Blocks.SMOOTH_STONE_SLAB);
+            else if (ramp) plan.put(index, y + 1, rampSlab(pavement));
+        }
+        if (covered) {
+            boolean lamps = !cell.edge() && Math.abs(cell.distance() - road.halfWidth()) <= 0.65
+                && cell.progress() % 8 < 1.5 && !cell.route().feature().tag("lit").equals("no");
+            Block soffit = lamps ? head < 90 ? Blocks.OCHRE_FROGLIGHT : Blocks.SEA_LANTERN : Blocks.GRAY_CONCRETE;
+            plan.put(index, roof, jamb ? Blocks.SMOOTH_STONE : soffit);
+            if (jamb) {
+                int crown = Math.clamp(ground, roof + 1, roof + 3);
+                plan.fill(index, roof + 1, crown, Blocks.POLISHED_DIORITE);
+                if (road.motorway()) plan.put(index, crown + 1, Blocks.POLISHED_ANDESITE);
             }
         }
     }

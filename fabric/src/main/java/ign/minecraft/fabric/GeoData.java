@@ -27,7 +27,8 @@ final class GeoData {
         var relief = terrain != null ? new Relief(terrain, "IGN LiDAR HD (MNT)") : relief(area);
         var surface = SurfaceModel.fetch(area);
         var imagery = Imagery.fetch(area, features.buildings(), features.transport());
-        return new MapData(features.transport(), features.buildings(), features.water(), relief.elevation(),
+        var roads = RoadFurniture.addObservations(area, RoadSurvey.fetch(area, features.transport()));
+        return new MapData(roads, features.buildings(), features.water(), relief.elevation(),
             relief.source(), imagery, surface, features.landscape());
     }
 

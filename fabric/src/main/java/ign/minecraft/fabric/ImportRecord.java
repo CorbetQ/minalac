@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /** Source coverage and geographic frame of a completed import in the overworld. */
 record ImportRecord(String modVersion, String retrievedAtUtc, Area area, Frame frame, String regionalStyle,
-                    String mapCredit, boolean includesIgnBdTopoWater, String terrainSource,
+                    String mapCredit, boolean includesIgnBdTopoWater, List<String> ignRoadSectionIds, String terrainSource,
                     double terrainSampleSpacingMetres, Coverage coverage, List<String> sourceCredits,
                     List<String> photographCredits) {
     record Frame(int centreBlockX, int centreGroundY, int centreBlockZ, double centreTerrainElevationMetres,
@@ -39,15 +39,19 @@ record ImportRecord(String modVersion, String retrievedAtUtc, Area area, Frame f
         var frame = new Frame(x, y, z, data.elevation().at(0, 0), 1.0, "east", "south", reliefScale);
         boolean bdTopo = data.water().stream().anyMatch(w -> w.polygon() && w.feature().tag("source").equals("IGN BD TOPO")
             && !WaterRaster.mask(w.feature().line(), w.holes(), radius).isEmpty());
+        var roadSections = data.transport().stream().map(Feature::roadSurvey).filter(java.util.Objects::nonNull)
+            .flatMap(s -> s.sourceIds().stream()).distinct().sorted().toList();
         var sources = new ArrayList<String>();
         if (lidar > 0 || data.source().contains("LiDAR")) sources.add("IGN LiDAR HD · https://geoservices.ign.fr/lidarhd");
         if (aerial > 0) sources.add("IGN orthophotographies · https://geoservices.ign.fr/bdortho");
-        if (bdTopo) sources.add("IGN BD TOPO · https://geoservices.ign.fr/bdtopo");
+        if (bdTopo || !roadSections.isEmpty()) sources.add("IGN BD TOPO · https://geoservices.ign.fr/bdtopo");
         if (data.source().contains("RGE ALTI")) sources.add("IGN RGE ALTI · https://geoservices.ign.fr/rgealti");
         if (data.source().contains("Mapzen")) sources.add("Mapzen Terrain Tiles · https://registry.opendata.aws/terrain-tiles/");
+        data.transport().stream().map(f -> f.tag("source:observation")).filter(s -> !s.isEmpty())
+            .distinct().sorted().forEach(sources::add);
         return new ImportRecord(version, retrievedAt.toString(), area, frame, style,
             "© les contributeurs d’OpenStreetMap · ODbL · https://www.openstreetmap.org/copyright",
-            bdTopo, data.source(), 2.0 * radius / (data.elevation().samples().length - 1),
+            bdTopo, roadSections, data.source(), 2.0 * radius / (data.elevation().samples().length - 1),
             new Coverage(size * size, lidar, classified, aerial), List.copyOf(sources), data.imagery().photoCredits());
     }
 
