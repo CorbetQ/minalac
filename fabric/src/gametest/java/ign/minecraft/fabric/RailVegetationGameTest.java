@@ -83,7 +83,7 @@ public final class RailVegetationGameTest {
         var plan = GenerationPlan.create(area, data, RegionalStyle.VAL_DE_LOIRE, 64, -64, 319);
         for (int x = -22; x <= 22; x++) {
             int railIndex = plan.index(x, 0);
-            helper.assertTrue(plan.state(plan.columns[railIndex][plan.ground[railIndex] + 1 - plan.bottom]).is(Blocks.RAIL),
+            helper.assertTrue(plan.state(plan.columns[railIndex][plan.ground[railIndex] + 1 - plan.bottom]).is(BlockTags.RAILS),
                 "Le rail OSM est présent à X=" + x);
             for (int z = -4; z <= 4; z++) {
                 int i = plan.index(x, z);

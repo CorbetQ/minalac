@@ -72,7 +72,8 @@ final class Buildings {
         for (Building building : sorted) {
             Feature f = building.feature();
             if (f.tagged("building:part")) continue;
-            var footprint = new BuildingFootprint(building, plan, transport, minimum(f) > 0 || canopy(f));
+            var footprint = new BuildingFootprint(building, plan, transport, minimum(f) > 0 || canopy(f)
+                || StationBuildings.isStation(f));
             render(building, footprint, false);
         }
         parts.sort(Comparator.comparingInt(Part::minimum));
@@ -80,8 +81,8 @@ final class Buildings {
     }
 
     private void render(Building building, BuildingFootprint footprint, boolean part) {
-        if (footprint.cells.isEmpty()) return;
         Feature f = building.feature();
+        if (footprint.cells.isEmpty() || transport.hasPlatformRoof(f)) return;
         String type = f.tag("building");
         if (type.isEmpty()) type = f.tag("building:part");
         long seed = f.id() * 0x9E3779B97F4A7C15L;

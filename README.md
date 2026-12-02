@@ -7,9 +7,9 @@ Generate sandbox games compatible maps with geo data from IGN (Institut national
 
 ## Mod Fabric pour Minecraft Java 26.1.2
 
-[Télécharger Minalac Fabric 0.3.0 et les mondes d’Avrillé et de la sortie 15](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.3.0) · [Télécharger Angers-centre et Saint-Laud](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.2.0) · [Parcourir toutes les captures](https://github.com/CorbetQ/minalac/tree/telechargements)
+[Télécharger Fabric 0.4.0, les mondes jouables et le carnet de captures](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.4.0) · [Avrillé et échangeur de la Maine, version 0.3.0](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.3.0) · [Angers-centre, version 0.2.0](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.2.0)
 
-![Photos réelles, anciennes générations et rendus corrigés dans Minecraft de la tranchée couverte d’Avrillé et de l’échangeur de la sortie 15 à Angers](https://raw.githubusercontent.com/CorbetQ/minalac/1f7e08b95809781db71ea5a0cb54c7b1911422ce/fabric-v0.3.0/comparaison.jpg)
+![À Paris, accès en surface, escalier, couloir, quai et tunnel de Poissonnière comparés aux photographies et à la version précédente](https://raw.githubusercontent.com/CorbetQ/minalac/telechargements/fabric-v0.4.0/paris-avant-apres.jpg)
 
 Minalac reconstruit un quartier directement dans le monde Minecraft. Dans les zones couvertes, le mod croise les tracés OpenStreetMap, le relief et les hauteurs LiDAR HD de l’IGN, l’orthophoto et les contours d’eau de la BD TOPO. Une photo Wikimedia Commons associée à un édifice ou un pont peut préciser le choix des matériaux. Le rapport d’Angers donne les mesures obtenues sur les sauvegardes. [Audit du générateur](fabric/audit/ANGERS.md)
 
@@ -22,6 +22,16 @@ Minalac reconstruit un quartier directement dans le monde Minecraft. Dans les zo
 5. Suis la construction avec `/minalac statut`. Le rayon accepté va de 32 à 256 mètres, soit un côté de 65 à 513 blocs. Le nord correspond à −Z. Le chat indique la hauteur du sol central et les sources disponibles.
 
 La commande `/minalac demo` fonctionne hors ligne. L’import géographique demande une connexion Internet. La palette régionale est automatique et peut être choisie à la fin de la commande, par exemple `/minalac demo bretagne`. La touche Tab affiche les choix.
+
+### Parcourir les gares, tramways et métros
+
+Les mondes de la version 0.4.0 s’ouvrent directement dans Minecraft Java 26.1.2. Décompresse l’archive choisie et place le dossier contenant `level.dat` dans `.minecraft/saves`. Le mod et Fabric API servent à générer ou à prolonger le quartier. [Mondes, photos et parcours vérifiés](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.4.0)
+
+- **Angers Saint-Laud et Les Gares.** Entre depuis le parvis pour rejoindre le hall et le quai A. Le passage souterrain dessert les quais B/C et D/E. La sortie haute rejoint l’arrêt de tram. Pour générer la même emprise, utilise `/minalac importer 47.46460 -0.55670 192`.
+- **Paris, ligne 7.** À Poissonnière, trois entrées publiques desservent les deux quais. Le monde à deux stations suit les voies jusqu’à Cadet. Pose un wagonnet sur une voie, monte dedans et donne-lui une impulsion vers la station suivante. Les rails de propulsion entretiennent le mouvement.
+- **Autres villes.** Cherche un arrêt par son nom et sa commune, par exemple `/minalac station Vieux-Port Marseille`. Clique sur un résultat de l’index IGN pour préparer l’import. Pour continuer une ligne depuis un secteur déjà généré, place-toi dans ce secteur et lance `/minalac prolonger ouest`, ou choisis `nord`, `sud` ou `est`. Le mod aligne les centres et les altitudes, et vérifie que le secteur voisin est libre d’autres imports enregistrés. La génération remplace les blocs du nouveau secteur.
+
+En surface, les voies, quais, abris et bâtiments voyageurs suivent les objets cartographiés. Les arrêts équipés peuvent recevoir des panneaux de destination, des bancs, des marquises et une bande d’éveil. Le générateur utilise les profils ferroviaires de la BD TOPO lorsque leur tracé correspond au tramway. En souterrain, les axes de voie, quais, entrées et passages renseignés par OpenStreetMap guident la construction. Lorsque les relevés manquent, le mod estime les profondeurs, les raccordements piétons et les matériaux. La cartographie et les trajets validés varient selon le lieu.
 
 ### Détails de génération
 

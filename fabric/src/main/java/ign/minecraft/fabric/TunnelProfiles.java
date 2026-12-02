@@ -61,8 +61,8 @@ final class TunnelProfiles {
     }
 
     private static boolean below(Feature f) {
+        if (f.tag("railway").equals("subway")) return MetroStations.buriedRail(f);
         return !f.tag("tunnel").equals("culvert") && (f.tagged("tunnel") || f.tag("location").equals("underground")
-            || f.tag("railway").equals("subway") && !f.tagged("bridge") && f.numeric("layer", 0, -9, 9) <= 0
             || f.numeric("layer", 0, -9, 9) < 0 && !f.tagged("bridge"));
     }
 

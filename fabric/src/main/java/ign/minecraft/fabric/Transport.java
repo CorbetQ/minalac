@@ -14,7 +14,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RailBlock;
-import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.block.PoweredRailBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.WallSide;
 
 final class Transport {
@@ -44,7 +46,15 @@ final class Transport {
     private record RailLayout(RailSpan span, int[] heights) {}
 
     private final GenerationPlan plan;
+    private final List<Feature> features;
+    private final SurfacePlatforms passengerPlatforms;
     private final Map<Integer, Cell[]> layers = new java.util.TreeMap<>();
+    private record GeoEnd(Point point, String mode, int x, int z) {}
+    private record TrackCell(int x, int z, boolean tram, int layer) {}
+    private final List<Point> tramStops;
+    private final int[] lowestRail;
+    private final Map<TrackCell,Integer> railBeds = new HashMap<>();
+    private final RailNetwork network = new RailNetwork();
     private final List<RailSpan> railSpans = new ArrayList<>();
     private final boolean[] railCorridor;
     private final boolean[] crossings;
@@ -56,6 +66,12 @@ final class Transport {
 
     private Transport(GenerationPlan plan, List<Feature> features) {
         this.plan = plan;
+        this.features = features;
+        tramStops = features.stream().filter(f -> f.line().size() == 1 && (f.tag("railway").equals("tram_stop")
+            || f.tag("tram").equals("yes") && f.tag("public_transport").equals("stop_position"))).map(f -> f.line().getFirst()).toList();
+        lowestRail = new int[plan.ground.length];
+        java.util.Arrays.fill(lowestRail, Integer.MAX_VALUE);
+        passengerPlatforms = new SurfacePlatforms(plan, features);
         railCorridor = new boolean[plan.ground.length];
         crossings = new boolean[plan.ground.length];
         junctions = new boolean[plan.ground.length];
@@ -67,23 +83,26 @@ final class Transport {
     static Transport prepare(GenerationPlan plan, List<Feature> features) {
         var transport = new Transport(plan, features);
         for (Feature feature : features.stream().sorted(Comparator.comparingLong(Feature::id)).toList()) {
-            if (RoadFurniture.accepts(feature)) continue;
+            if (RoadFurniture.accepts(feature) || plan.metro.owns(feature)) continue;
             if (feature.line().size() == 1) {
                 transport.streetFurniture.add(feature);
                 continue;
             }
-            if (feature.line().isEmpty() || TransportSurfaces.isBridgeOutline(feature)
+            if (feature.line().isEmpty() || SurfacePlatforms.metadata(feature) || TransportSurfaces.isBridgeOutline(feature)
                 || TransportSurfaces.isPlatform(feature) || TransportSurfaces.isPavedArea(feature)) continue;
             int layer = feature.numeric("layer", 0, -3, 3);
             boolean rail = feature.tagged("railway");
             boolean bridge = feature.tagged("bridge");
-            boolean tunnel = !feature.tag("tunnel").equals("culvert")
-                && (feature.tagged("tunnel") || feature.tag("location").equals("underground")
-                    || rail && feature.tag("railway").equals("subway") && !bridge && layer <= 0);
+            boolean subway = feature.tag("railway").equals("subway");
+            boolean tunnel = subway ? MetroStations.buriedRail(feature) : !feature.tag("tunnel").equals("culvert")
+                && (feature.tagged("tunnel") || feature.tag("location").equals("underground"));
             if (tunnel) {
                 layer = Math.min(-1, layer);
             } else if (bridge) {
                 layer = Math.max(1, layer);
+            } else if (subway && layer < 0) {
+                // A cutting is open to the sky even when it passes below the street network.
+                layer = 0;
             }
             boolean viaduct = feature.tag("bridge").equals("viaduct") || layer > 1;
             var line = feature.line();
@@ -99,15 +118,36 @@ final class Transport {
                 startY, endY, profile, outline, layer > 0 ? transport.masonry(feature, outline) : Blocks.STONE_BRICKS);
             if (rail) {
                 transport.layers.computeIfAbsent(layer, key -> new Cell[plan.ground.length]);
-                transport.prepareRail(route);
+                if (ParallelTracks.representedByOneWay(feature,features,plan.radius)) {
+                    transport.prepareRail(route,ParallelTracks.offset(line,-2));
+                    transport.prepareRail(route,ParallelTracks.offset(line,2));
+                } else transport.prepareRail(route,line);
             } else {
                 transport.prepareRoad(route);
             }
         }
         transport.surfaces.prepareGround(transport.railCorridor);
+        transport.passengerPlatforms.reserveRoofs(transport.surfaces);
         transport.closeTwinBores();
         transport.markCrossings();
         return transport;
+    }
+
+    List<Feature> features() { return features; }
+
+    boolean hasPlatformRoof(Feature f) { return passengerPlatforms.hasShelter(f); }
+
+    void renderPlatforms() { passengerPlatforms.render(this, surfaces); }
+
+    void connectStationDoors() { passengerPlatforms.connectStationDoors(this); }
+
+    int railBed(int x, int z, boolean tram, int layer) {
+        return railBeds.getOrDefault(new TrackCell(x, z, tram, layer), EMPTY);
+    }
+
+    private static boolean tram(Route route) {
+        String mode = route.feature().tag("railway");
+        return mode.equals("tram") || mode.equals("light_rail");
     }
 
     boolean atSurface(int index) {
@@ -356,6 +396,14 @@ final class Transport {
     }
 
     private int deck(Route route, Point point, double progress) {
+        if (route.rail() && tram(route) && route.feature().roadSurvey() != null) {
+            double metres = route.feature().roadSurvey().elevationAt(point);
+            if (Double.isFinite(metres)) return (int) Math.round(plan.worldElevation(metres));
+        }
+        if (route.rail() && route.level() < 0 && route.feature().tag("railway").equals("subway")) {
+            int station = MetroStations.railY(plan, route.feature(), point);
+            if (station != EMPTY) return station;
+        }
         if (route.level() < 0) {
             var tunnel = tunnels.profile(route.feature());
             if (tunnel != null) return tunnels.floor(tunnel, point, progress);
@@ -385,6 +433,8 @@ final class Transport {
     }
 
     void render() {
+        prepareRailNetwork();
+        var allTracks = new ArrayList<RailLayout>();
         for (var entry : layers.entrySet()) {
             Cell[] cells = entry.getValue();
             for (int i = 0; i < cells.length; i++) {
@@ -395,13 +445,16 @@ final class Transport {
             int level = entry.getKey();
             var layouts = railSpans.stream().filter(span -> span.route().level() == level).map(this::railLayout).toList();
             layouts.forEach(this::renderBallast);
-            layouts.forEach(this::renderTracks);
-            layouts.forEach(this::electrification);
+            allTracks.addAll(layouts);
             if (level > 0) {
                 railings(cells);
                 motorwayMedian(cells);
             }
         }
+        // A bridge abutment and a tunnel mouth share cells with their approach. Finish all ballast
+        // and road grading first so a neighbouring stacking order cannot erase previously laid rail.
+        allTracks.forEach(this::renderTracks);
+        allTracks.forEach(this::electrification);
         for (Feature node : streetFurniture) {
             if (!node.tag("highway").equals("street_lamp")) continue;
             Point point = node.line().getFirst();
@@ -603,7 +656,7 @@ final class Transport {
         plan.put(index, y - 1, beam && distance >= 1.15 ? Blocks.SMOOTH_STONE : material);
 
         // BD TOPO supplies the deck grade. The underside must also leave every lower carriageway open.
-        boolean lowerRoad = plan.roadDeck[index] != EMPTY || railCorridor[index];
+        boolean lowerRoad = plan.roadDeck[index] != EMPTY || railCorridor[index] || lowestRail[index] < y;
         for (int level = 1; level < route.level(); level++) {
             Cell[] lower = layers.get(level);
             lowerRoad |= lower != null && lower[index] != null;
@@ -710,9 +763,11 @@ final class Transport {
         plan.fill(index, y + 1, Math.max(ground, y + clearance), Blocks.AIR);
     }
 
-    private void prepareRail(Route route) {
+    private void prepareRail(Route route, List<Point> line) {
         List<Step> path = new ArrayList<>();
-        for (var segment : Raster.segments(route.feature().line(), plan.radius + 3)) {
+        double length = Raster.length(line);
+        if (length <= 0) return;
+        for (var segment : Raster.segments(line, plan.radius + 3)) {
             Point a = segment.at(segment.clipStart());
             Point b = segment.at(segment.clipEnd());
             int x = (int) Math.round(a.x());
@@ -725,10 +780,11 @@ final class Transport {
             int stepZ = Integer.signum(endZ - z);
             int i = 0;
             int j = 0;
+            boolean lastX = dx >= dz;
             while (true) {
                 double ratio = dx + dz == 0 ? 0 : (i + j) / (double) (dx + dz);
                 double progress = segment.offset() + lerp(ratio, segment.clipStart(), segment.clipEnd()) * segment.length();
-                var step = new Step(x, z, progress);
+                var step = new Step(x, z, progress * route.length() / length);
                 if (path.isEmpty() || separation(path.getLast(), step) != 0) {
                     if (!path.isEmpty() && separation(path.getLast(), step) > 1) {
                         saveSpan(route, path);
@@ -743,13 +799,15 @@ final class Transport {
                 if (i == dx && j == dz) {
                     break;
                 }
-                if (i < dx && (j == dz || (1 + 2 * i) * dz <= (1 + 2 * j) * dx)) {
-                    x += stepX;
-                    i++;
-                } else {
-                    z += stepZ;
-                    j++;
-                }
+                // Keep within one metre of the vector while allowing straight rails between bends.
+                // Alternating on every pixel of a diagonal would leave no room for an incline or a booster.
+                double errorX = Math.abs((i + 1.0) * dz - j * (double) dx);
+                double errorZ = Math.abs(i * (double) dz - (j + 1.0) * dx);
+                double tolerance = Math.hypot(dx, dz) * 1.05;
+                lastX = i < dx && (j == dz || (lastX ? errorX <= tolerance || errorX <= errorZ
+                    : errorZ > tolerance && errorX < errorZ));
+                if (lastX) { x += stepX; i++; }
+                else { z += stepZ; j++; }
             }
         }
         saveSpan(route, path);
@@ -767,31 +825,65 @@ final class Transport {
         }
     }
 
-    private RailLayout railLayout(RailSpan span) {
-        var path = span.path();
-        Route route = span.route();
-        int[] heights = new int[path.size()];
-        for (int i = 0; i < path.size(); i++) {
-            Step step = path.get(i);
-            int target = deck(route, new Point(step.x(), step.z()), step.progress());
-            if (route.level() == 0 && plan.contains(step.x(), step.z())) {
-                int road = plan.roadDeck[plan.index(step.x(), step.z())];
-                if (road != EMPTY) {
-                    target = road;
-                }
-            }
-            if (i == 0) {
-                heights[i] = target;
-            } else {
-                int previous = heights[i - 1];
-                int gradient = Integer.compare(target, previous);
-                boolean safeSlope = straight(path, i - 1) && straight(path, i);
-                boolean valley = i >= 2 && previous < heights[i - 2] && gradient > 0;
-                heights[i] = safeSlope && !valley ? previous + gradient : previous;
+    private static RailNetwork.Position railPosition(RailSpan span, int i) {
+        if (i < 0 || i >= span.path().size()) return null;
+        Step s = span.path().get(i);
+        return new RailNetwork.Position(s.x(), s.z(), span.route().level());
+    }
+
+    private void prepareRailNetwork() {
+        Map<GeoEnd,RailNetwork.Position> ends = new HashMap<>();
+        for (RailSpan span : railSpans) {
+            Feature f = span.route().feature();
+            for (int i : new int[]{0,span.path().size()-1}) {
+                Step s = span.path().get(i);
+                boolean start = i == 0;
+                Point geo = start ? f.line().getFirst() : f.line().getLast();
+                if (Math.abs(s.progress() - (start ? 0 : span.route().length())) > 0.1) continue;
+                var key = new GeoEnd(geo, f.tag("railway"), s.x(), s.z());
+                var pos = railPosition(span, i);
+                var other = ends.putIfAbsent(key, pos);
+                if (other != null) network.joinEnd(pos, other);
             }
         }
+        for (RailSpan span : railSpans) {
+            Route r = span.route();
+            int priority = r.feature().tagged("service") ? 1 : 3;
+            for (int i = 0; i < span.path().size(); i++) {
+                Step s = span.path().get(i);
+                int y = deck(r, new Point(s.x(),s.z()), s.progress());
+                if (plan.contains(s.x(),s.z())) {
+                    Cell road = layers.get(r.level())[plan.index(s.x(),s.z())];
+                    if (road != null && (r.level() == 0 || tram(r)) && (!tram(r) || r.feature().roadSurvey() == null)) y = road.y();
+                }
+                network.add(railPosition(span,i),railPosition(span,i-1),railPosition(span,i+1),y,priority);
+            }
+        }
+        network.solve();
+        for (RailSpan span : railSpans) {
+            for (int i = 0; i < span.path().size(); i++) {
+                Step s = span.path().get(i);
+                if (plan.contains(s.x(), s.z())) {
+                    int bed = network.at(railPosition(span,i)).height;
+                    railBeds.put(new TrackCell(s.x(),s.z(),tram(span.route()),span.route().level()),bed);
+                    visitRailBed(s, index -> lowestRail[index] = Math.min(lowestRail[index],bed));
+                }
+            }
+        }
+    }
 
+    private RailLayout railLayout(RailSpan span) {
+        int[] heights = new int[span.path().size()];
+        for (int i = 0; i < heights.length; i++) heights[i] = network.at(railPosition(span,i)).height;
         return new RailLayout(span, heights);
+    }
+
+    private boolean pavedTrack(Route r, Step s) {
+        if (!tram(r) || !plan.contains(s.x(),s.z())) return false;
+        Feature f = r.feature();
+        if (Set.of("gravel","ballast","grass","grass_paver").contains(f.tag("surface"))) return false;
+        if (PAVED.contains(f.tag("surface")) || f.tagged("embedded_rails") || layers.get(r.level())[plan.index(s.x(),s.z())] != null) return true;
+        return r.level() > 0 && tramStops.stream().anyMatch(p -> Math.hypot(s.x()-p.x(),s.z()-p.z()) <= 35);
     }
 
     private void renderBallast(RailLayout layout) {
@@ -799,14 +891,31 @@ final class Transport {
         List<Step> path = layout.span().path();
         int[] heights = layout.heights();
         Map<Integer, Integer> ballast = new HashMap<>();
+        java.util.Set<Integer> paved = new java.util.HashSet<>();
         for (int i = 0; i < path.size(); i++) {
             Step step = path.get(i);
             int y = heights[i];
-            visitRailBed(step, index -> ballast.merge(index, y, Math::min));
+            if (pavedTrack(route, step)) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dx = -2; dx <= 2; dx++) {
+                        if (dx * dx + dz * dz > 5 || !plan.contains(step.x()+dx,step.z()+dz)) continue;
+                        int index = plan.index(step.x()+dx,step.z()+dz);
+                        ballast.merge(index,y,Math::min);
+                        paved.add(index);
+                    }
+                }
+            } else visitRailBed(step, index -> ballast.merge(index, y, Math::min));
         }
         ballast.forEach((index, y) -> {
             int x = index % plan.size - plan.radius;
             int z = index / plan.size - plan.radius;
+            if (paved.contains(index)) {
+                if (route.level() > 0) plan.put(index,y-1,Blocks.SMOOTH_STONE);
+                else gradeSurface(index,y,3);
+                plan.fill(index,y+1,y+3,Blocks.AIR);
+                plan.put(index,y,Blocks.LIGHT_GRAY_CONCRETE);
+                return;
+            }
             if (route.level() < 0) {
                 bore(index, y, false, (x + z) % 8 == 0);
             } else if (route.level() == 0) {
@@ -833,19 +942,29 @@ final class Transport {
             }
             int index = plan.index(step.x(), step.z());
             int y = heights[i];
-            if (route.level() > 0) {
-                pier(index, route, y, step.progress(), 0);
-            }
-            if (plan.roadDeck[index] == y) {
-                plan.put(index, y, Blocks.GRAY_CONCRETE);
-            } else if (Math.floorMod(Math.round(step.progress()), 2) == 0) {
+            RailNetwork.Node node = network.at(railPosition(layout.span(), i));
+            Cell road = layers.get(route.level())[index];
+            boolean streetTram = pavedTrack(route,step);
+            boolean embedded = streetTram || road != null && road.y() == y;
+            if (route.level() > 0 && road == null && !streetTram) pier(index, route, y, step.progress(), 0);
+            if (embedded) {
+                plan.put(index, y, streetTram ? Blocks.LIGHT_GRAY_CONCRETE : Blocks.GRAY_CONCRETE);
+            } else if (node.powered || Math.floorMod(Math.round(step.progress()), 2) == 0) {
                 Step other = path.get(i == 0 ? 1 : i - 1);
                 var axis = other.x() == step.x() ? Direction.Axis.X : Direction.Axis.Z;
                 plan.put(index, y, Blocks.STRIPPED_DARK_OAK_LOG.defaultBlockState().setValue(BlockStateProperties.AXIS, axis));
             } else {
                 plan.put(index, y, route.level() == 0 ? Blocks.GRAVEL : Blocks.ANDESITE);
             }
-            plan.put(index, y + 1, Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, shape(path, heights, i)));
+            if (node.powered) {
+                // A ceiling-mounted lever strongly powers the solid sleeper above it, without a red block on the street.
+                plan.put(index, y - 1, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.CEILING)
+                    .setValue(LeverBlock.POWERED, true));
+                plan.put(index, y + 1, Blocks.POWERED_RAIL.defaultBlockState().setValue(PoweredRailBlock.SHAPE, node.shape)
+                    .setValue(PoweredRailBlock.POWERED, true));
+            } else {
+                plan.put(index, y + 1, Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, node.shape));
+            }
         }
     }
 
@@ -918,35 +1037,4 @@ final class Transport {
         return Math.abs(a.x() - b.x()) + Math.abs(a.z() - b.z());
     }
 
-    private static boolean straight(List<Step> path, int i) {
-        return i <= 0 || i >= path.size() - 1 || path.get(i - 1).x() == path.get(i + 1).x()
-            || path.get(i - 1).z() == path.get(i + 1).z();
-    }
-
-    private static RailShape shape(List<Step> path, int[] heights, int i) {
-        Step step = path.get(i);
-        Step previous = path.get(Math.max(0, i - 1));
-        Step next = path.get(Math.min(path.size() - 1, i + 1));
-        if (i > 0 && heights[i - 1] > heights[i]) {
-            return ascending(step, previous);
-        }
-        if (i + 1 < path.size() && heights[i + 1] > heights[i]) {
-            return ascending(step, next);
-        }
-        boolean east = previous.x() > step.x() || next.x() > step.x();
-        boolean west = previous.x() < step.x() || next.x() < step.x();
-        boolean north = previous.z() < step.z() || next.z() < step.z();
-        boolean south = previous.z() > step.z() || next.z() > step.z();
-        if (east && north) return RailShape.NORTH_EAST;
-        if (west && north) return RailShape.NORTH_WEST;
-        if (east && south) return RailShape.SOUTH_EAST;
-        if (west && south) return RailShape.SOUTH_WEST;
-        return east || west ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH;
-    }
-
-    private static RailShape ascending(Step from, Step to) {
-        if (to.x() > from.x()) return RailShape.ASCENDING_EAST;
-        if (to.x() < from.x()) return RailShape.ASCENDING_WEST;
-        return to.z() > from.z() ? RailShape.ASCENDING_SOUTH : RailShape.ASCENDING_NORTH;
-    }
 }

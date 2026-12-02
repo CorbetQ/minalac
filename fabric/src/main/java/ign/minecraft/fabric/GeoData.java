@@ -28,7 +28,8 @@ final class GeoData {
         var surface = SurfaceModel.fetch(area);
         var imagery = Imagery.fetch(area, features.buildings(), features.transport());
         var roads = RoadFurniture.addObservations(area, RoadSurvey.fetch(area, features.transport()));
-        return new MapData(roads, features.buildings(), features.water(), relief.elevation(),
+        var transport = RailSurvey.fetch(area, roads);
+        return new MapData(transport, features.buildings(), features.water(), relief.elevation(),
             relief.source(), imagery, surface, features.landscape());
     }
 

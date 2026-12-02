@@ -69,22 +69,31 @@ final class RoadSurvey {
         if (!RegionalStyle.inFrenchCoverage(area.latitude(), area.longitude()) || transport.stream().noneMatch(RoadSurvey::eligible)) {
             return transport;
         }
+        return download(area,transport,false);
+    }
+
+    static List<Feature> download(Area area, List<Feature> transport, boolean tramways) throws InterruptedException {
+        String dataset = tramways ? "troncon_de_voie_ferree" : "troncon_de_route";
         int extent = area.radius() + 16;
         String bbox = String.format(Locale.ROOT, "%.7f,%.7f,%.7f,%.7f,CRS:84", area.lon(-extent), area.lat(extent),
             area.lon(extent), area.lat(-extent));
         URI uri = URI.create("https://data.geopf.fr/wfs?service=WFS&version=2.0.0&request=GetFeature"
-            + "&typeNames=BDTOPO_V3:troncon_de_route&srsName=CRS:84&outputFormat=application/json"
+            + "&typeNames=BDTOPO_V3:" + dataset + "&srsName=CRS:84&outputFormat=application/json"
             + "&count=2000&bbox=" + bbox);
         try {
             String json = new String(GeoHttp.get(uri, 12 * 1024 * 1024), StandardCharsets.UTF_8);
-            return attach(area, transport, json);
+            return attach(area, transport, json, tramways);
         } catch (IOException | RuntimeException failure) {
-            MinalacMod.LOGGER.warn("Tronçons routiers IGN indisponibles, utilisation des profils de repli", failure);
+            MinalacMod.LOGGER.warn("Couche IGN {} indisponible, utilisation des profils de repli", dataset, failure);
             return transport;
         }
     }
 
     static List<Feature> attach(Area area, List<Feature> transport, String json) throws IOException {
+        return attach(area, transport, json, false);
+    }
+
+    static List<Feature> attach(Area area, List<Feature> transport, String json, boolean tramways) throws IOException {
         var collection = JsonParser.parseString(json).getAsJsonObject();
         var features = collection.getAsJsonArray("features");
         if (!"FeatureCollection".equals(value(collection, "type")) || features == null
@@ -97,7 +106,7 @@ final class RoadSurvey {
             var object = item.getAsJsonObject();
             var attributes = object.getAsJsonObject("properties");
             var geometry = object.getAsJsonObject("geometry");
-            if (attributes == null || geometry == null || !VEHICLE_ROADS.contains(value(attributes, "nature"))
+            if (attributes == null || geometry == null || !(tramways ? value(attributes,"nature").equals("Tramway") : VEHICLE_ROADS.contains(value(attributes,"nature")))
                 || !"En service".equals(value(attributes, "etat_de_l_objet"))) continue;
             String level = value(attributes, "position_par_rapport_au_sol");
             if (!level.matches("-?[0-9]+")) continue;
@@ -118,7 +127,7 @@ final class RoadSurvey {
             sections.add(new Section(value(attributes, "cleabs"), Integer.signum(Integer.parseInt(level)),
                 normalize(value(attributes, "cpx_numero")), direction, width >= 2 && width <= 30 ? width : Double.NaN, edges));
         }
-        return transport.stream().map(f -> eligible(f) ? match(f, sections, area.radius()) : f).toList();
+        return transport.stream().map(f -> (tramways ? RailSurvey.tram(f) : eligible(f)) ? match(f, sections, area.radius(), tramways) : f).toList();
     }
 
     private static boolean eligible(Feature f) {
@@ -127,11 +136,11 @@ final class RoadSurvey {
             && (f.tagged("bridge") || f.tagged("tunnel") || road.startsWith("motorway") || road.startsWith("trunk"));
     }
 
-    private static Feature match(Feature way, List<Section> sections, int radius) {
+    private static Feature match(Feature way, List<Section> sections, int radius, boolean tramways) {
         int level = way.tagged("tunnel") ? -1 : way.tagged("bridge") ? 1 : Integer.signum(way.numeric("layer", 0, -9, 9));
-        String number = normalize(way.tag("ref"));
+        String number = tramways ? "" : normalize(way.tag("ref"));
         int flow = way.tag("oneway").equals("-1") ? -1 : way.tag("oneway").equals("yes") || way.tag("highway").equals("motorway") ? 1 : 0;
-        var candidates = sections.stream().filter(s -> s.level() == level
+        var candidates = sections.stream().filter(s -> (s.level() == level || tramways && level > 0 && s.level() == 0)
             && (number.isEmpty() || s.number().isEmpty() || Arrays.stream(number.split(";")).anyMatch(s.number()::equals))).toList();
         if (candidates.isEmpty()) return way;
         Set<Section> matched = new LinkedHashSet<>();
@@ -144,7 +153,7 @@ final class RoadSurvey {
             for (int i = 0; i < samples; i++) {
                 Point p = osm.at(lerp((i + 0.5) / samples, osm.clipStart(), osm.clipEnd()));
                 count++;
-                Section best = nearest(candidates, p, ux, uz, flow);
+                Section best = nearest(candidates, p, ux, uz, flow, level);
                 if (best == null) continue;
                 observations++;
                 matched.add(best);
@@ -157,7 +166,7 @@ final class RoadSurvey {
         return new Feature(way.id(), way.tags(), way.line(), way.holes(), new RoadSurvey(List.copyOf(matched), width));
     }
 
-    private static Section nearest(List<Section> candidates, Point p, double ux, double uz, int flow) {
+    private static Section nearest(List<Section> candidates, Point p, double ux, double uz, int flow, int level) {
         Section found = null;
         double best = MAX_OFFSET * MAX_OFFSET;
         for (Section section : candidates) {
@@ -166,7 +175,10 @@ final class RoadSurvey {
                 double alignment = flow != 0 && section.direction() != 0 ? cos * flow * section.direction() : Math.abs(cos);
                 if (alignment < MIN_ALIGNMENT) continue;
                 double d = edge.squaredOffset(p, edge.projection(p));
-                if (d < best) {
+                if (d >= MAX_OFFSET * MAX_OFFSET) continue;
+                // Prefer a separately surveyed track on the requested storey over a shared tram centreline.
+                boolean exact = section.level() == level;
+                if (found == null || exact && found.level() != level || (exact == (found.level() == level) && d < best)) {
                     best = d;
                     found = section;
                 }

@@ -18,6 +18,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
@@ -36,7 +38,14 @@ public final class MinalacMod implements ModInitializer {
             literal("minalac")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .executes(context -> tell(context.getSource(),
-                    "Minalac · /minalac importer <latitude> <longitude> <rayon> [style] · /minalac demo [style] · /minalac statut"))
+                    "Minalac · /minalac station <nom et ville> · /minalac importer <latitude> <longitude> <rayon> [style] · /minalac prolonger <direction> · /minalac demo [style] · /minalac statut"))
+                .then(literal("station").then(argument("recherche", StringArgumentType.greedyString())
+                    .executes(context -> StationSearch.search(context.getSource(), StringArgumentType.getString(context, "recherche")))))
+                .then(literal("prolonger")
+                    .then(literal("nord").executes(c -> extend(c.getSource(), Direction.NORTH)))
+                    .then(literal("sud").executes(c -> extend(c.getSource(), Direction.SOUTH)))
+                    .then(literal("est").executes(c -> extend(c.getSource(), Direction.EAST)))
+                    .then(literal("ouest").executes(c -> extend(c.getSource(), Direction.WEST))))
                 .then(literal("importer")
                     .then(argument("latitude", DoubleArgumentType.doubleArg(-80, 80))
                         .then(argument("longitude", DoubleArgumentType.doubleArg(-180, 180))
@@ -92,13 +101,36 @@ public final class MinalacMod implements ModInitializer {
     }
 
     private static int start(CommandSourceStack source, Geography.Area area, RegionalStyle override, boolean demo) {
+        return startAt(source,area,override,demo,BlockPos.containing(source.getPosition()),null);
+    }
+
+    private static int extend(CommandSourceStack source, Direction direction) {
+        var server = source.getServer();
+        if (!source.getLevel().dimension().equals(Level.OVERWORLD) || JOBS.containsKey(server)) {
+            source.sendFailure(Component.literal("Place-toi dans le monde principal et attends la fin de l’import en cours."));
+            return 0;
+        }
+        var world = server.getWorldPath(LevelResource.ROOT);
+        var at = BlockPos.containing(source.getPosition());
+        Thread.ofVirtual().name("minalac-secteur-voisin").start(() -> {
+            try {
+                var tile = ImportGrid.next(world,at,direction);
+                server.execute(() -> startAt(source,tile.area(),null,false,tile.centre(),tile.datum()));
+            } catch (java.io.IOException | RuntimeException e) {
+                server.execute(() -> source.sendFailure(Component.literal("Extension du secteur · " + e.getMessage())));
+            }
+        });
+        return tell(source,"Recherche du secteur voisin…");
+    }
+
+    private static int startAt(CommandSourceStack source, Geography.Area area, RegionalStyle override, boolean demo,
+                               BlockPos at, ImportGrid.Datum datum) {
         var server = source.getServer();
         var level = source.getLevel();
         if (!level.dimension().equals(Level.OVERWORLD)) {
             source.sendFailure(Component.literal("Lance Minalac dans le monde principal."));
             return 0;
         }
-        BlockPos at = BlockPos.containing(source.getPosition());
         BlockPos corner = at.offset(area.radius(), 0, area.radius());
         BlockPos other = at.offset(-area.radius(), 0, -area.radius());
         if (!level.getWorldBorder().isWithinBounds(corner) || !level.getWorldBorder().isWithinBounds(other)) {
@@ -109,7 +141,7 @@ public final class MinalacMod implements ModInitializer {
         int maxY = level.getMaxY();
         int anchor = Math.clamp(at.getY() - 1, minY + 27, maxY - 38);
         RegionalStyle style = override == null ? RegionalStyle.at(area.latitude(), area.longitude()) : override;
-        GenerationJob job = new GenerationJob(source, at, area, style, anchor, demo);
+        GenerationJob job = new GenerationJob(source, at, area, style, anchor, demo, datum);
         if (JOBS.putIfAbsent(server, job) != null) {
             source.sendFailure(Component.literal("Une génération est déjà en cours. Consulte /minalac statut."));
             return 0;

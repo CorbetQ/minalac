@@ -102,7 +102,8 @@ final class OpenStreetMap {
                             nodes.put(id, point);
                             var tags = readChildren(reader, "node", null, null);
                             landscape.node(id, point, tags);
-                            if (Set.of("street_lamp", "crossing").contains(tags.getOrDefault("highway", ""))) {
+                            if (transitNode(tags) || MetroStations.acceptsNode(tags)
+                                    || Set.of("street_lamp", "crossing").contains(tags.getOrDefault("highway", ""))) {
                                 transport.add(new Feature(id, tags, List.of(point)));
                             }
                         }
@@ -184,7 +185,8 @@ final class OpenStreetMap {
             }
             boolean transportLine = !"yes".equals(feature.tag("area"))
                 && (ROADS.contains(feature.tag("highway")) || RAIL.contains(feature.tag("railway")));
-            if (transportLine || RoadFurniture.accepts(feature) || !transportWays.contains(way.id()) && (isPlatform(way.tags())
+            if (transportLine || RoadFurniture.accepts(feature) || MetroStations.acceptsWay(way.tags())
+                || !transportWays.contains(way.id()) && (isPlatform(way.tags())
                 || closed && isTransportArea(way.tags()))) {
                 transport.add(feature);
             }
@@ -227,8 +229,19 @@ final class OpenStreetMap {
         return "platform".equals(tags.get("railway")) || "platform".equals(tags.get("public_transport"));
     }
 
+    private static boolean transitNode(Map<String, String> tags) {
+        return tags.containsKey("entrance") || tags.containsKey("door") || "door".equals(tags.get("indoor"))
+            || Set.of("platform", "station", "stop_position").contains(tags.getOrDefault("public_transport", ""))
+            || Set.of("station", "halt", "tram_stop", "train_station_entrance").contains(tags.getOrDefault("railway", ""))
+            || Set.of("bench", "shelter", "piano", "vending_machine", "clock").contains(tags.getOrDefault("amenity", ""))
+            || "defibrillator".equals(tags.get("emergency"));
+    }
+
     private static boolean isTransportArea(Map<String, String> tags) {
         return "bridge".equals(tags.get("man_made")) || tags.containsKey("area:highway") || isPlatform(tags)
+            || "roof".equals(tags.get("building")) || "roof".equals(tags.get("building:part"))
+            || Set.of("corridor", "room", "area").contains(tags.getOrDefault("indoor", ""))
+            || "shelter".equals(tags.get("amenity"))
             || "yes".equals(tags.get("area")) && ROADS.contains(tags.getOrDefault("highway", ""));
     }
 

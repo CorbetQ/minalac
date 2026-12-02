@@ -42,6 +42,11 @@ final class GenerationJob {
     private short[] column;
 
     GenerationJob(CommandSourceStack source, BlockPos origin, Geography.Area area, RegionalStyle style, int anchor, boolean demo) {
+        this(source,origin,area,style,anchor,demo,null);
+    }
+
+    GenerationJob(CommandSourceStack source, BlockPos origin, Geography.Area area, RegionalStyle style, int anchor,
+                  boolean demo, ImportGrid.Datum datum) {
         this.source = source;
         level = source.getLevel();
         this.origin = origin;
@@ -51,10 +56,10 @@ final class GenerationJob {
             try {
                 var data = demo ? Demo.data() : GeoData.fetch(area);
                 Instant retrievedAt = Instant.now();
-                var result = GenerationPlan.create(area, data, style, anchor, minY, maxY);
+                var result = GenerationPlan.create(area, data, style, anchor, minY, maxY, datum);
                 var metadata = demo ? null : ImportRecord.from(area, data, origin.getX(), result.anchorY,
                     origin.getZ(), result.reliefScale, style.label, FabricLoader.getInstance()
-                        .getModContainer("minalac").orElseThrow().getMetadata().getVersion().getFriendlyString(), retrievedAt);
+                        .getModContainer("minalac").orElseThrow().getMetadata().getVersion().getFriendlyString(), retrievedAt, result.datum);
                 prepared.complete(new Prepared(result, metadata));
             } catch (Exception failure) {
                 prepared.completeExceptionally(failure);
@@ -146,7 +151,8 @@ final class GenerationJob {
                     if (record != null) {
                         attribution = "© les contributeurs d’OpenStreetMap (ODbL) · altitude " + plan.source
                             + (record.includesIgnBdTopoWater() ? " · hydrographie IGN BD TOPO" : "")
-                            + (record.ignRoadSectionIds().isEmpty() ? "" : " · tronçons routiers IGN BD TOPO");
+                            + (record.ignRoadSectionIds().isEmpty() ? "" : " · tronçons routiers IGN BD TOPO")
+                            + (record.ignRailSectionIds().isEmpty() ? "" : " · profil du tramway IGN BD TOPO");
                         try {
                             record.write(level.getServer().getWorldPath(LevelResource.ROOT));
                         } catch (IOException failure) {

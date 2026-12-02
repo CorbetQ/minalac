@@ -23,7 +23,7 @@ final class TransportSurfaces {
             if (isBridgeOutline(feature)) {
                 decks.add(feature);
             } else if (isPlatform(feature)) {
-                platforms.add(feature);
+                if (!MetroStations.buriedPlatform(feature) && feature.line().size() > 1) platforms.add(feature);
             } else if (isPavedArea(feature)) {
                 plazas.add(feature);
             }
@@ -46,7 +46,7 @@ final class TransportSurfaces {
         return feature.line().size() >= 4 && feature.line().getFirst().equals(feature.line().getLast());
     }
 
-    static boolean inside(Feature feature, int x, int z) {
+    static boolean inside(Feature feature, double x, double z) {
         return Raster.inside(feature.line(), x, z) && feature.holes().stream().noneMatch(ring -> Raster.inside(ring, x, z));
     }
 
@@ -83,6 +83,10 @@ final class TransportSurfaces {
             });
         }
         for (Feature feature : platforms) {
+            if (feature.tagged("bridge") || feature.numeric("layer", 0, -9, 9) > 0) {
+                paint(feature, (x, z) -> mark(plan.index(x, z)));
+                continue;
+            }
             if (feature.tag("location").equals("underground") || feature.numeric("level", 0, -10, 10) < 0
                     || "bus".equals(feature.tag("platform")) || feature.tag("bus").equals("yes") && !feature.tagged("railway")) continue;
             boolean tactile = feature.tag("tactile_paving").equals("yes");

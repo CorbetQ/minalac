@@ -104,7 +104,7 @@ record Landscape(List<Patch> patches, List<Feature> lines, List<Feature> trees) 
     }
 
     /** Snap small DTM residuals to the yard's median grade before building solid terrain columns. */
-    int[] gradeRailYards(GenerationPlan plan, Elevation terrain, double centre) {
+    int[] gradeRailYards(GenerationPlan plan, Elevation terrain) {
         int[] original = null;
         for (Patch patch : patches) {
             if (patch.cover != Cover.RAIL_YARD) continue;
@@ -118,7 +118,7 @@ record Landscape(List<Patch> patches, List<Feature> lines, List<Feature> trees) 
             }
             Arrays.sort(observations);
             double median = (observations[(count - 1) / 2] + observations[count / 2]) / 2;
-            int grade = plan.anchorY + (int) Math.round((median - centre) * plan.reliefScale);
+            int grade = (int) Math.round(plan.worldElevation(median));
             for (int i = cells.nextSetBit(0); i >= 0; i = cells.nextSetBit(i + 1)) {
                 if (plan.ground[i] == grade) continue;
                 double measured = terrain.at(i % plan.size - plan.radius, i / plan.size - plan.radius);

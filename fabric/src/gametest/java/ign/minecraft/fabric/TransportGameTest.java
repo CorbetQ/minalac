@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -30,7 +31,7 @@ public final class TransportGameTest {
         helper.assertTrue(block(plan,0,81,20).is(Blocks.SMOOTH_STONE_SLAB), "Bordure urbaine franchissable en demi-dalle.");
         helper.assertTrue(block(plan,0,81,-20).is(Blocks.POLISHED_ANDESITE_SLAB), "Une surface de quai remplit son emprise.");
         helper.assertTrue(block(plan,0,81,-18).is(Blocks.SMOOTH_SANDSTONE_SLAB), "Bande de vigilance côté voie.");
-        helper.assertTrue(block(plan,0,81,-16).is(Blocks.RAIL), "Le quai conserve le rail parallèle.");
+        helper.assertTrue(block(plan,0,81,-16).is(BlockTags.RAILS), "Le quai conserve le rail parallèle.");
         helper.succeed();
     }
 
