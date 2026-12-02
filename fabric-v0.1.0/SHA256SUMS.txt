@@ -1,0 +1,7 @@
+322f951ff455d274ac0e881ea3a2d939b5857e2316446f6d366a4c2ea78332b0  angers-abords-cathedrale.png
+1d917dc833f4eb248607cfc2fef15c7d8a930e1d1a255e107b5a5870644ab356  angers-centre-historique.png
+8f027eeabb98ab13528afe8079d8be8ed7fac3f31c8ca18a446d59c918ac1abf  angers-gare-saint-laud.png
+5834ad31baeef2ccaee79d7ac14c766b452f864c5d870089a498b86b7dd03a3d  angers-pont-de-verdun.png
+dac4c71f4455c17492db7c8380949cf7ba466c758bbb01c5d6af742e7e846fb9  angers-rails-saint-laud.png
+0d3c217d6c762c44b6a28ee50503deee2a2369d4b3f2c4d0a362e70dd7ad9294  minalac-fabric-26.1.2.jar
+c09a370d0866db4b29611ed0d3a818f19beab894f157d352afcd5d281b557480  minalac-fabric-26.1.2.patch
