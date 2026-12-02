@@ -25,6 +25,7 @@ final class MetroStationHall {
     int railY, hallY;
     String name, line = "";
     boolean paris;
+    private boolean cadet;
 
     MetroStationHall(GenerationPlan plan, Feature first) {
         this.plan = plan;
@@ -169,6 +170,7 @@ final class MetroStationHall {
         for (Feature station : stations) {
             if (station.line().getFirst().distance(centre()) > 65) continue;
             if (name.isBlank()) name = station.tag("name");
+            cadet |= CadetDecor.station(station);
             depth = station.numeric("depth", depth, 5, 60);
             paris |= station.tag("network").contains("Métro de Paris");
         }
@@ -297,6 +299,7 @@ final class MetroStationHall {
                             List.of("", name, line.isBlank() ? "" : "Métro " + line),
                             Blocks.BLUE_CONCRETE);
                 }
+        if (cadet) CadetDecor.render(plan,this);
     }
 
     private Direction inward(double v) {

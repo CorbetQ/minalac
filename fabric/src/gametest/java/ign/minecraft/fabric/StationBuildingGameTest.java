@@ -84,6 +84,9 @@ public final class StationBuildingGameTest {
             helper.assertTrue(topStep.is(BlockTags.STAIRS) && topStep.getValue(StairBlock.FACING) == Direction.EAST,
                 "La dernière contremarche conserve deux demi-pas, au hall comme au quai.");
         }
+        short[] stairWall = plan.columns[plan.index(4, 14)];
+        helper.assertTrue(plan.state(stairWall[63 - plan.bottom]).is(Blocks.SMOOTH_QUARTZ),
+            "La terre exposée au bord de l’escalier est habillée au droit du quai.");
         helper.succeed();
     }
 

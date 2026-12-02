@@ -180,7 +180,111 @@ public final class MetroStationGameTest {
         helper.assertTrue(
                 MetroStations.buriedRail(unqualified) && !MetroStations.buriedRail(cutting),
                 "Les anciens axes métro restent souterrains et une tranchée ouverte garde son ciel"
-                    + " libre.");
+                        + " libre.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void isolatedStreetStairReachesBothSidesOfCadetWithoutCrossingRails(
+            GameTestHelper helper) {
+        var platforms =
+                Map.of(
+                        "railway",
+                        "platform",
+                        "location",
+                        "underground",
+                        "level",
+                        "-2",
+                        "name",
+                        "Cadet",
+                        "network",
+                        "Métro de Paris");
+        var track = Map.of("railway", "subway", "tunnel", "yes", "level", "-2", "ref", "7");
+        var features =
+                new java.util.ArrayList<>(
+                        List.of(
+                                line(1, track, -40, -1, 40, -1),
+                                line(2, track, -40, 2, 40, 2),
+                                line(3, platforms, -20, -5, 20, -5),
+                                line(4, platforms, -20, 6, 20, 6),
+                                line(
+                                        5,
+                                        Map.of("highway", "steps", "incline", "down"),
+                                        -32,
+                                        -9,
+                                        -31.5,
+                                        -9,
+                                        -27,
+                                        -8),
+                                line(6, Map.of("railway", "subway_entrance"), -27, -8)));
+        var station =
+                Map.of(
+                        "railway",
+                        "station",
+                        "station",
+                        "subway",
+                        "name",
+                        "Cadet",
+                        "network",
+                        "Métro de Paris");
+        var area = new Area(48.87614, 2.34468, 40);
+        GenerationPlan[] plans = new GenerationPlan[2];
+        for (int variant = 0; variant < 2; variant++) {
+            var items = new java.util.ArrayList<>(features);
+            items.add(line(variant == 0 ? 5528174520L : 12345, station, 0, 0));
+            plans[variant] =
+                    GenerationPlan.create(
+                            area,
+                            new MapData(
+                                    items,
+                                    List.of(),
+                                    List.of(),
+                                    new Elevation(40, new double[2][2]),
+                                    "fixture"),
+                            RegionalStyle.GENERAL,
+                            64,
+                            -64,
+                            319);
+        }
+        var plan = plans[0];
+        int railY = MetroStations.railY(plan, features.getFirst(), new Point(0, -1));
+        var seen = walk(plan, new BlockPos(-32, 64, -9));
+        for (int z : new int[] {-5, 6})
+            helper.assertTrue(
+                    seen.contains(new BlockPos(4, railY + 1, z)),
+                    "L’entrée publique sans couloir OSM rejoint le quai Z=" + z);
+        int red = 0, blue = 0, seats = 0;
+        for (int z = -8; z <= 9; z++)
+            for (int x = -24; x <= 24; x++)
+                for (int y = railY + 1; y <= railY + 7; y++) {
+                    var cell = MetroStations.block(plan, plan.index(x, z), y);
+                    var baseline = MetroStations.block(plans[1], plan.index(x, z), y);
+                    if (x >= 19) {
+                        if (!cell.equals(baseline) && cell.is(Blocks.RED_CONCRETE)) red++;
+                        if (!cell.equals(baseline) && cell.is(Blocks.BLUE_CONCRETE)) blue++;
+                        helper.assertTrue(
+                                cell.isAir() == baseline.isAir(),
+                                "Le dessin respecte les volumes de l'ouverture du tunnel.");
+                    }
+                    if (x <= -19)
+                        helper.assertTrue(
+                                cell.equals(baseline),
+                                "Le tympan sud-ouest conserve sa finition claire.");
+                    if (cell.is(Blocks.RED_NETHER_BRICK_STAIRS)) seats++;
+                    if (cell.is(BlockTags.RAILS) || baseline.is(BlockTags.RAILS))
+                        helper.assertTrue(
+                                cell.equals(baseline),
+                                "L’art de la station préserve les deux voies.");
+                }
+        helper.assertTrue(
+                red > 0 && blue > 0 && seats == 2,
+                "Les deux rangées de sièges et le seul tympan nord-est portent les couleurs"
+                    + " observées : "
+                        + red
+                        + "/"
+                        + blue
+                        + "/"
+                        + seats);
         helper.succeed();
     }
 

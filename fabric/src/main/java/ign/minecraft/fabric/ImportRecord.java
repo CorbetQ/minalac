@@ -54,10 +54,13 @@ record ImportRecord(String modVersion, String retrievedAtUtc, Area area, Frame f
         if (data.source().contains("Mapzen")) sources.add("Mapzen Terrain Tiles · https://registry.opendata.aws/terrain-tiles/");
         data.transport().stream().map(f -> f.tag("source:observation")).filter(s -> !s.isEmpty())
             .distinct().sorted().forEach(sources::add);
+        var photos = new ArrayList<>(data.imagery().photoCredits());
+        if (data.transport().stream().anyMatch(f -> CadetDecor.station(f)
+            && Math.abs(f.line().getFirst().x()) <= radius && Math.abs(f.line().getFirst().z()) <= radius)) photos.addAll(CadetDecor.CREDITS);
         return new ImportRecord(version, retrievedAt.toString(), area, frame, datum, style,
             "© les contributeurs d’OpenStreetMap · ODbL · https://www.openstreetmap.org/copyright",
             bdTopo, roadSections, railSections, data.source(), 2.0 * radius / (data.elevation().samples().length - 1),
-            new Coverage(size * size, lidar, classified, aerial), List.copyOf(sources), data.imagery().photoCredits());
+            new Coverage(size * size, lidar, classified, aerial), List.copyOf(sources), List.copyOf(photos));
     }
 
     private static List<String> sectionIds(MapData data, boolean rail) {

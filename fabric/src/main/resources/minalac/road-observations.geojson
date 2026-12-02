@@ -141,6 +141,45 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "id": -970000004,
+      "properties": {
+        "amenity": "shelter",
+        "shelter_type": "public_transport",
+        "layer": "2",
+        "roof:material": "glass",
+        "minalac:platform:way": "835015304",
+        "source:observation": "IGN BD ORTHO, emprise du toit vitré du quai est des Gares, incertitude horizontale 1 m · https://data.geopf.fr/wms-r/wms · Antimuonium, 15 août 2026, CC BY-SA 4.0 · https://commons.wikimedia.org/wiki/File:Station_de_tramway_Les_Gares,_Angers,_2026.jpg"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              -0.55540831,
+              47.46471691
+            ],
+            [
+              -0.55536308,
+              47.46472051
+            ],
+            [
+              -0.5552979,
+              47.46437967
+            ],
+            [
+              -0.55534313,
+              47.46437607
+            ],
+            [
+              -0.55540831,
+              47.46471691
+            ]
+          ]
+        ]
+      }
     }
   ]
 }

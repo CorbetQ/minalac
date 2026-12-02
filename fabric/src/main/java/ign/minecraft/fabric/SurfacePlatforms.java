@@ -31,6 +31,7 @@ final class SurfacePlatforms {
     private final List<Feature> stops;
     private final List<Platform> platforms = new ArrayList<>();
     private final Map<Long, Platform> shelters = new HashMap<>();
+    private final Set<Platform> coveredStops = new java.util.HashSet<>();
     private final List<Feature> roofs;
     private final List<Feature> entranceWalks;
     private final List<Raster.Segment> bridgeWalks;
@@ -134,6 +135,8 @@ final class SurfacePlatforms {
             Platform nearest = null;
             double best = 6;
             for (var p : platforms) {
+                String target = roof.tag("minalac:platform:way");
+                if (!target.isEmpty() && !target.equals(Long.toString(p.feature.id()))) continue;
                 if (p.layer > 0 && roof.tag("level").equals("0")) continue;
                 double d = distance(centre, p.axis);
                 if (p.tram) {
@@ -151,6 +154,18 @@ final class SurfacePlatforms {
                 }
             }
             if (nearest != null) shelters.put(roof.id(), nearest);
+        }
+        coveredStops.addAll(shelters.values());
+        for (var p : platforms) {
+            if (!p.tram || p.feature.tag("name").isEmpty() || Raster.length(p.feature.line()) > 10) continue;
+            // A bridge boundary can split a boarding edge. A short adjoining piece of the same
+            // named stop does not need another inferred roof next to its mapped shelter.
+            for (var covered : shelters.values()) {
+                if (!covered.tram || !covered.feature.tag("name").equals(p.feature.tag("name"))) continue;
+                var line = p.feature.line();
+                var other = covered.feature.line();
+                if (other.contains(line.getFirst()) || other.contains(line.getLast())) coveredStops.add(p);
+            }
         }
     }
 
@@ -228,7 +243,7 @@ final class SurfacePlatforms {
                 boolean enclosed = overhead(seat.x, seat.z, seat.height + 3, 5);
                 if (p.tram
                         && p.feature.tagged("shelter")
-                        && !shelters.containsValue(p)
+                        && !coveredStops.contains(p)
                         && !enclosed) canopy(t, p, seat, deck, facing);
                 sign(p, seat, facing);
                 Seat bench =

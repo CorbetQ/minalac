@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 
@@ -124,6 +125,13 @@ final class StationPassages {
                     // Keep the entire ballast support around a live rail. Below tracks the gallery stays covered.
                     if (liveRail(plan, x, z, y + 3)) continue;
                     plan.fill(index, y + 1, y + 3, Blocks.AIR);
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        int nx = x + side.getStepX(), nz = z + side.getStepZ();
+                        // The lower half of a stair also exposes part of the neighbouring face.
+                        for (int h = y == bottomFloor ? y + 1 : y; h <= y + 3; h++)
+                            faceTerrain(plan, nx, h, nz, Blocks.SMOOTH_QUARTZ);
+                    }
+                    faceTerrain(plan, x, y + 4, z, Blocks.SMOOTH_STONE);
                     // The last riser needs its half-height nose where it meets the level platform.
                     if (y == bottomFloor)
                         plan.put(index, y, Blocks.POLISHED_ANDESITE);
@@ -132,6 +140,14 @@ final class StationPassages {
                             Blocks.SMOOTH_SANDSTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, uphill));
                 }
         }
+    }
+
+    private static void faceTerrain(GenerationPlan plan, int x, int y, int z, Block lining) {
+        if (!plan.contains(x, z) || y >= plan.groundAt(x, z)) return;
+        int i = plan.index(x, z);
+        var existing = state(plan, i, y);
+        if ((existing.is(Blocks.DIRT) || existing.is(Blocks.STONE)) && !liveRail(plan, x, z, y))
+            plan.put(i, y, lining);
     }
 
     private static boolean liveRail(GenerationPlan plan, int x, int z, int clearTo) {

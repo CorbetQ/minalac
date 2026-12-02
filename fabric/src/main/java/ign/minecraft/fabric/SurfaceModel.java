@@ -6,6 +6,7 @@ import static ign.minecraft.fabric.Geography.Elevation;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -93,7 +94,7 @@ final class SurfaceModel {
         int size = 2 * area.radius() + 1;
         int bytes = size * size * Float.BYTES;
         try {
-            byte[] bil = GeoHttp.get(request(area, product), bytes);
+            byte[] bil = raster(request(area, product), bytes);
             if (bil.length != bytes) {
                 throw new IOException("Taille BIL inattendue (" + bil.length + " octets)");
             }
@@ -101,6 +102,16 @@ final class SurfaceModel {
         } catch (IOException e) {
             LOG.log(System.Logger.Level.WARNING, "IGN LiDAR HD " + product + " indisponible : " + e.getMessage());
             return null;
+        }
+    }
+
+    private static byte[] raster(URI uri, int limit) throws IOException, InterruptedException {
+        try {
+            return GeoHttp.get(uri, limit);
+        } catch (SocketTimeoutException slowTile) {
+            // Rendering a new WMS tile can take longer than a cached tile of the same size.
+            LOG.log(System.Logger.Level.INFO, "Nouvel essai pour une tuile LiDAR IGN lente.");
+            return GeoHttp.get(uri, limit, 35_000);
         }
     }
 
@@ -113,7 +124,7 @@ final class SurfaceModel {
             + "&LAYERS=IGNF_LIDAR-HD_CLASS&STYLES=cartes-classes&CRS=EPSG:3857&FORMAT=image%2Fpng"
             + "&WIDTH=" + size + "&HEIGHT=" + size + "&BBOX=" + bbox);
         try {
-            byte[] png = GeoHttp.get(uri, size * size * 4 + 16_384);
+            byte[] png = raster(uri, size * size * 4 + 16_384);
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
             if (image == null || image.getWidth() != size || image.getHeight() != size) {
                 throw new IOException("Format inattendu pour la classification LiDAR.");

@@ -6,12 +6,16 @@ import java.net.URI;
 
 final class GeoHttp {
     static byte[] get(URI uri, int maximum) throws IOException, InterruptedException {
+        return get(uri, maximum, 15_000);
+    }
+
+    static byte[] get(URI uri, int maximum, int readTimeoutMillis) throws IOException, InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException();
         }
         var connection = (HttpURLConnection) uri.toURL().openConnection();
         connection.setConnectTimeout(8_000);
-        connection.setReadTimeout(15_000);
+        connection.setReadTimeout(readTimeoutMillis);
         connection.setRequestProperty("User-Agent", "Minalac-Fabric/0.4 (+https://github.com/ignfab-minalac/minalac)");
         try {
             if (connection.getResponseCode() != 200) {

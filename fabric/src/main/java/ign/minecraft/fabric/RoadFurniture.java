@@ -63,7 +63,9 @@ final class RoadFurniture {
                     }
                     continue;
                 }
-                var coords = object.getAsJsonObject("geometry").getAsJsonArray("coordinates");
+                var geometry = object.getAsJsonObject("geometry");
+                var coords = geometry.getAsJsonArray("coordinates");
+                if (geometry.get("type").getAsString().equals("Polygon")) coords = coords.get(0).getAsJsonArray();
                 List<Point> line = new ArrayList<>();
                 for (JsonElement pair : coords) {
                     var p = pair.getAsJsonArray();

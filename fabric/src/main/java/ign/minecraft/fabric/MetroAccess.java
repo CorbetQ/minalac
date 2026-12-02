@@ -28,7 +28,8 @@ final class MetroAccess {
             double radius,
             double progress,
             Direction uphill,
-            boolean steps) {
+            boolean steps,
+            boolean stairRun) {
         boolean edge() {
             return distance > radius;
         }
@@ -141,6 +142,7 @@ final class MetroAccess {
                 }
             }
         fitStairLandings(paths, heights);
+        connectIsolatedStairs(entrances, paths, heights, corridor);
         for (Feature f : paths) {
             var points = f.line();
             int first = heights.getOrDefault(points.getFirst(), hall.hallY),
@@ -166,6 +168,83 @@ final class MetroAccess {
                     && Set.of("turnstile", "ticket_gate").contains(f.tag("barrier"))
                     && corridor.stream().anyMatch(p -> p.distance(f.line().getFirst()) < 6))
                 gates.add(f);
+    }
+
+    /**
+     * A public street stair can be the only mapped part of the passenger entrance. Extend its lower
+     * end, then cross above the tracks at concourse level before descending on each side.
+     */
+    private void connectIsolatedStairs(
+            List<Feature> entrances,
+            List<Feature> paths,
+            Map<Point, Integer> heights,
+            List<Point> corridor) {
+        for (Feature entrance : entrances) {
+            Point node = entrance.line().getFirst();
+            Set<Point> component = new HashSet<>();
+            component.add(node);
+            boolean changed;
+            do {
+                changed = false;
+                for (Feature path : paths) {
+                    if (steps(path) && path.line().stream().anyMatch(component::contains))
+                        changed |= component.addAll(path.line());
+                }
+            } while (changed);
+            if (component.size() <= 1 || corridor.stream().anyMatch(component::contains)) continue;
+            Mouth mouth =
+                    mouths.stream()
+                            .filter(m -> m.label != null && m.label.id() == entrance.id())
+                            .findFirst()
+                            .orElse(null);
+            if (mouth == null) continue;
+            Point lower =
+                    paths.stream()
+                            .filter(MetroAccess::steps)
+                            .flatMap(
+                                    f ->
+                                            java.util.stream.Stream.of(
+                                                    f.line().getFirst(), f.line().getLast()))
+                            .filter(p -> component.contains(p) && !p.equals(mouth.point))
+                            .min(
+                                    Comparator.<Point>comparingInt(
+                                                    p -> heights.getOrDefault(p, hall.hallY))
+                                            .thenComparingDouble(p -> -p.distance(mouth.point)))
+                            .orElse(null);
+            if (lower == null) continue;
+            int y = heights.getOrDefault(lower, hall.hallY);
+            Point tangent = mouth.inward;
+            double dx = tangent.x() - mouth.point.x(), dz = tangent.z() - mouth.point.z();
+            double len = Math.max(0.1, Math.hypot(dx, dz));
+            double run = Math.max(5, Math.abs(y - hall.hallY) * 2.1);
+            Point landing = new Point(lower.x() + dx * run / len, lower.z() + dz * run / len);
+            add(lower, landing, y, hall.hallY, 1.55, true);
+            // The crossover is level and above the trains. Each descent runs along its own
+            // platform after a short flat landing, avoiding a diagonal flight across either track.
+            double margin = Math.min(3, (hall.to - hall.from) / 4);
+            double u = Math.clamp(hall.u(landing), hall.from + margin, hall.to - margin);
+            List<Point> sides =
+                    hall.platforms.stream()
+                            .filter(MetroStations::publicUse)
+                            .map(p -> hall.at(u, hall.v(MetroStationHall.centre(p.line()))))
+                            .sorted(Comparator.comparingDouble(p -> p.distance(landing)))
+                            .toList();
+            double along = u < (hall.from + hall.to) / 2 ? 1 : -1;
+            double descent = Math.max(8, (hall.hallY - hall.railY - 1) * 2.45);
+            Point previous = landing;
+            for (Point side : sides) {
+                add(previous, side, hall.hallY, hall.hallY, 1.75, false);
+                double v = hall.v(side);
+                Point stairTop = hall.at(u + along * 3, v);
+                Point stairFoot =
+                        hall.at(
+                                Math.clamp(u + along * (3 + descent), hall.from + 1, hall.to - 1),
+                                v);
+                add(side, stairTop, hall.hallY, hall.hallY, 1.5, false);
+                add(stairTop, stairFoot, hall.hallY, hall.railY + 1, 1.4, true);
+                previous = side;
+            }
+        }
     }
 
     /**
@@ -301,7 +380,8 @@ final class MetroAccess {
                                         r.radius,
                                         length * t,
                                         facing,
-                                        r.steps && r.ya != r.yb);
+                                        r.steps && r.ya != r.yb,
+                                        r.steps);
                         var samples =
                                 grid.computeIfAbsent(plan.index(x, z), key -> new ArrayList<>());
                         // Keep both levels at a true crossing; join overlapping edges of the same
@@ -429,7 +509,7 @@ final class MetroAccess {
     private void renderCell(int i, Cell c) {
         int x = i % plan.size - plan.radius, z = i / plan.size - plan.radius;
         int y = c.floor, ceiling = y + 4, terrain = plan.ground[i];
-        boolean open = c.steps && ceiling >= terrain;
+        boolean open = c.stairRun && ceiling >= terrain;
         boolean inVault = hall.distance(new Point(x, z)) < 0.01 && y < hall.railY + 4;
         int rail = MetroStations.railAt(plan, i, hall.railY);
         if (rail != Integer.MIN_VALUE && y < rail + 3) return;

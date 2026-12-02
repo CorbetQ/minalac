@@ -434,6 +434,7 @@ final class Transport {
 
     void render() {
         prepareRailNetwork();
+        alignSharedTramDecks();
         var allTracks = new ArrayList<RailLayout>();
         for (var entry : layers.entrySet()) {
             Cell[] cells = entry.getValue();
@@ -474,6 +475,42 @@ final class Transport {
                 plan.fill(i,y+2,y+height-1,Blocks.IRON_BARS);
                 plan.put(i,y+height,Blocks.LANTERN);
                 fittings[i] = true;
+            }
+        }
+    }
+
+    /** A road and a tram carried by the same bridge have one deck. Use the surveyed rail grade. */
+    private void alignSharedTramDecks() {
+        var distances = new HashMap<Integer, int[]>();
+        for (RailSpan span : railSpans) {
+            Route r = span.route();
+            if (r.level() <= 0 || !tram(r) || r.feature().roadSurvey() == null) continue;
+            Feature outline = surfaces.deckFor(r.feature(), r.level());
+            if (outline == null) continue;
+            int[] nearest = distances.computeIfAbsent(r.level(), k -> {
+                int[] values = new int[plan.ground.length];
+                java.util.Arrays.fill(values, Integer.MAX_VALUE);
+                return values;
+            });
+            Cell[] cells = layers.get(r.level());
+            for (Step step : span.path()) {
+                if (!plan.contains(step.x(),step.z()) || !TransportSurfaces.inside(outline,step.x(),step.z())
+                    || !Double.isFinite(r.feature().roadSurvey().elevationAt(new Point(step.x(),step.z())))) continue;
+                int bed = railBed(step.x(),step.z(),true,r.level());
+                for (int dz = -12; dz <= 12; dz++) for (int dx = -12; dx <= 12; dx++) {
+                    int sq = dx * dx + dz * dz, x = step.x() + dx, z = step.z() + dz;
+                    if (sq > 144 || !plan.contains(x,z)) continue;
+                    int i = plan.index(x,z);
+                    Cell c = cells[i];
+                    if (sq >= nearest[i] || c == null || c.route().outline() != outline
+                        || !TransportSurfaces.inside(outline,x,z)) continue;
+                    nearest[i] = sq;
+                    boolean edge = false;
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        if (!TransportSurfaces.inside(outline,x + side.getStepX(),z + side.getStepZ())) edge = true;
+                    }
+                    cells[i] = new Cell(c.route(),bed,c.distance(),c.progress(),c.walk(),c.edge() && edge,c.portal(),c.angle());
+                }
             }
         }
     }
