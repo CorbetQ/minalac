@@ -1,5 +1,5 @@
 diff --git a/README.md b/README.md
-index 54931ed..f0d9266 100644
+index 54931ed..11cc36f 100644
 --- a/README.md
 +++ b/README.md
 @@ -5,6 +5,66 @@
@@ -29,10 +29,10 @@ index 54931ed..f0d9266 100644
 +Les mondes de la version 0.4.0 s’ouvrent directement dans Minecraft Java 26.1.2. Décompresse l’archive choisie et place le dossier contenant `level.dat` dans `.minecraft/saves`. Le mod et Fabric API servent à générer ou à prolonger le quartier. [Mondes, photos et parcours vérifiés](https://github.com/CorbetQ/minalac/releases/tag/fabric-v0.4.0)
 +
 +- **Angers Saint-Laud et Les Gares.** Entre depuis le parvis pour rejoindre le hall et le quai A. Le passage souterrain dessert les quais B/C et D/E. La sortie haute rejoint l’arrêt de tram. Pour générer la même emprise, utilise `/minalac importer 47.46460 -0.55670 192`.
-+- **Paris, ligne 7.** À Poissonnière, trois entrées publiques desservent les deux quais. Le monde à deux stations suit les voies jusqu’à Cadet. Pose un wagonnet sur une voie, monte dedans et donne-lui une impulsion vers la station suivante. Les rails de propulsion entretiennent le mouvement.
++- **Paris, ligne 7.** À Poissonnière, trois entrées publiques desservent les deux quais. Le monde à deux stations suit les voies jusqu’à Cadet. L’accès de la rue Cadet dessert les deux quais, et le tympan nord-est reprend le décor tricolore visible sur les photographies. Pose un wagonnet sur une voie, monte dedans et donne-lui une impulsion vers la station suivante. Les rails de propulsion entretiennent le mouvement.
 +- **Autres villes.** Cherche un arrêt par son nom et sa commune, par exemple `/minalac station Vieux-Port Marseille`. Clique sur un résultat de l’index IGN pour préparer l’import. Pour continuer une ligne depuis un secteur déjà généré, place-toi dans ce secteur et lance `/minalac prolonger ouest`, ou choisis `nord`, `sud` ou `est`. Le mod aligne les centres et les altitudes, et vérifie que le secteur voisin est libre d’autres imports enregistrés. La génération remplace les blocs du nouveau secteur.
 +
-+En surface, les voies, quais, abris et bâtiments voyageurs suivent les objets cartographiés. Les arrêts équipés peuvent recevoir des panneaux de destination, des bancs, des marquises et une bande d’éveil. Le générateur utilise les profils ferroviaires de la BD TOPO lorsque leur tracé correspond au tramway. En souterrain, les axes de voie, quais, entrées et passages renseignés par OpenStreetMap guident la construction. Lorsque les relevés manquent, le mod estime les profondeurs, les raccordements piétons et les matériaux. La cartographie et les trajets validés varient selon le lieu.
++En surface, les voies, quais, abris et bâtiments voyageurs suivent les objets cartographiés. Les arrêts équipés peuvent recevoir des panneaux de destination, des bancs, des marquises et une bande d’éveil. Le générateur utilise les profils ferroviaires de la BD TOPO lorsque leur tracé correspond au tramway. Aux Gares, une observation sur orthophoto situe aussi la verrière est, avec une précision d’environ un mètre. En souterrain, les axes de voie, quais, entrées et passages renseignés par OpenStreetMap guident la construction. Lorsque les relevés manquent, le mod estime les profondeurs, les raccordements piétons et les matériaux. La cartographie et les trajets validés varient selon le lieu.
 +
 +### Détails de génération
 +
@@ -1955,10 +1955,10 @@ index 0000000..5940e3d
 +}
 diff --git a/fabric/src/gametest/java/ign/minecraft/fabric/MetroStationGameTest.java b/fabric/src/gametest/java/ign/minecraft/fabric/MetroStationGameTest.java
 new file mode 100644
-index 0000000..facc140
+index 0000000..724f093
 --- /dev/null
 +++ b/fabric/src/gametest/java/ign/minecraft/fabric/MetroStationGameTest.java
-@@ -0,0 +1,218 @@
+@@ -0,0 +1,322 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -2141,7 +2141,111 @@ index 0000000..facc140
 +        helper.assertTrue(
 +                MetroStations.buriedRail(unqualified) && !MetroStations.buriedRail(cutting),
 +                "Les anciens axes métro restent souterrains et une tranchée ouverte garde son ciel"
-+                    + " libre.");
++                        + " libre.");
++        helper.succeed();
++    }
++
++    @GameTest
++    public void isolatedStreetStairReachesBothSidesOfCadetWithoutCrossingRails(
++            GameTestHelper helper) {
++        var platforms =
++                Map.of(
++                        "railway",
++                        "platform",
++                        "location",
++                        "underground",
++                        "level",
++                        "-2",
++                        "name",
++                        "Cadet",
++                        "network",
++                        "Métro de Paris");
++        var track = Map.of("railway", "subway", "tunnel", "yes", "level", "-2", "ref", "7");
++        var features =
++                new java.util.ArrayList<>(
++                        List.of(
++                                line(1, track, -40, -1, 40, -1),
++                                line(2, track, -40, 2, 40, 2),
++                                line(3, platforms, -20, -5, 20, -5),
++                                line(4, platforms, -20, 6, 20, 6),
++                                line(
++                                        5,
++                                        Map.of("highway", "steps", "incline", "down"),
++                                        -32,
++                                        -9,
++                                        -31.5,
++                                        -9,
++                                        -27,
++                                        -8),
++                                line(6, Map.of("railway", "subway_entrance"), -27, -8)));
++        var station =
++                Map.of(
++                        "railway",
++                        "station",
++                        "station",
++                        "subway",
++                        "name",
++                        "Cadet",
++                        "network",
++                        "Métro de Paris");
++        var area = new Area(48.87614, 2.34468, 40);
++        GenerationPlan[] plans = new GenerationPlan[2];
++        for (int variant = 0; variant < 2; variant++) {
++            var items = new java.util.ArrayList<>(features);
++            items.add(line(variant == 0 ? 5528174520L : 12345, station, 0, 0));
++            plans[variant] =
++                    GenerationPlan.create(
++                            area,
++                            new MapData(
++                                    items,
++                                    List.of(),
++                                    List.of(),
++                                    new Elevation(40, new double[2][2]),
++                                    "fixture"),
++                            RegionalStyle.GENERAL,
++                            64,
++                            -64,
++                            319);
++        }
++        var plan = plans[0];
++        int railY = MetroStations.railY(plan, features.getFirst(), new Point(0, -1));
++        var seen = walk(plan, new BlockPos(-32, 64, -9));
++        for (int z : new int[] {-5, 6})
++            helper.assertTrue(
++                    seen.contains(new BlockPos(4, railY + 1, z)),
++                    "L’entrée publique sans couloir OSM rejoint le quai Z=" + z);
++        int red = 0, blue = 0, seats = 0;
++        for (int z = -8; z <= 9; z++)
++            for (int x = -24; x <= 24; x++)
++                for (int y = railY + 1; y <= railY + 7; y++) {
++                    var cell = MetroStations.block(plan, plan.index(x, z), y);
++                    var baseline = MetroStations.block(plans[1], plan.index(x, z), y);
++                    if (x >= 19) {
++                        if (!cell.equals(baseline) && cell.is(Blocks.RED_CONCRETE)) red++;
++                        if (!cell.equals(baseline) && cell.is(Blocks.BLUE_CONCRETE)) blue++;
++                        helper.assertTrue(
++                                cell.isAir() == baseline.isAir(),
++                                "Le dessin respecte les volumes de l'ouverture du tunnel.");
++                    }
++                    if (x <= -19)
++                        helper.assertTrue(
++                                cell.equals(baseline),
++                                "Le tympan sud-ouest conserve sa finition claire.");
++                    if (cell.is(Blocks.RED_NETHER_BRICK_STAIRS)) seats++;
++                    if (cell.is(BlockTags.RAILS) || baseline.is(BlockTags.RAILS))
++                        helper.assertTrue(
++                                cell.equals(baseline),
++                                "L’art de la station préserve les deux voies.");
++                }
++        helper.assertTrue(
++                red > 0 && blue > 0 && seats == 2,
++                "Les deux rangées de sièges et le seul tympan nord-est portent les couleurs"
++                    + " observées : "
++                        + red
++                        + "/"
++                        + blue
++                        + "/"
++                        + seats);
 +        helper.succeed();
 +    }
 +
@@ -2440,10 +2544,10 @@ index 0000000..9b4d091
 +}
 diff --git a/fabric/src/gametest/java/ign/minecraft/fabric/StationBuildingGameTest.java b/fabric/src/gametest/java/ign/minecraft/fabric/StationBuildingGameTest.java
 new file mode 100644
-index 0000000..90316fc
+index 0000000..9eeeef0
 --- /dev/null
 +++ b/fabric/src/gametest/java/ign/minecraft/fabric/StationBuildingGameTest.java
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,124 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -2530,6 +2634,9 @@ index 0000000..90316fc
 +            helper.assertTrue(topStep.is(BlockTags.STAIRS) && topStep.getValue(StairBlock.FACING) == Direction.EAST,
 +                "La dernière contremarche conserve deux demi-pas, au hall comme au quai.");
 +        }
++        short[] stairWall = plan.columns[plan.index(4, 14)];
++        helper.assertTrue(plan.state(stairWall[63 - plan.bottom]).is(Blocks.SMOOTH_QUARTZ),
++            "La terre exposée au bord de l’escalier est habillée au droit du quai.");
 +        helper.succeed();
 +    }
 +
@@ -2567,10 +2674,10 @@ index 0000000..90316fc
 +}
 diff --git a/fabric/src/gametest/java/ign/minecraft/fabric/SurfacePlatformGameTest.java b/fabric/src/gametest/java/ign/minecraft/fabric/SurfacePlatformGameTest.java
 new file mode 100644
-index 0000000..dc376b3
+index 0000000..226913c
 --- /dev/null
 +++ b/fabric/src/gametest/java/ign/minecraft/fabric/SurfacePlatformGameTest.java
-@@ -0,0 +1,161 @@
+@@ -0,0 +1,193 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -2674,6 +2781,38 @@ index 0000000..dc376b3
 +                                .is(Blocks.LIGHT_BLUE_STAINED_GLASS),
 +                "Marquise vitrée implantée au niveau du tram.");
 +        helper.succeed();
++    }
++
++    @GameTest
++    public void sharedTramBridgeUsesOneSurveyedDeck(GameTestHelper helper) throws java.io.IOException {
++        var zone = new Area(47, 0, 32);
++        var tram = new Feature(21, Map.of("railway", "tram", "bridge", "yes", "layer", "1"),
++                List.of(new Point(0,-24), new Point(0,24)));
++        var survey = """
++                {"type":"FeatureCollection","features":[{"properties":{"cleabs":"test-survey","nature":"Tramway","etat_de_l_objet":"En service",
++                "position_par_rapport_au_sol":"1"},"geometry":{"type":"LineString","coordinates":[[0,%s,8],[0,%s,8]]}}]}
++                """.formatted(zone.lat(-24),zone.lat(24));
++        var sampled = RoadSurvey.attach(zone,List.of(tram),survey,true).getFirst();
++        helper.assertTrue(sampled.roadSurvey() != null,"Tracé du tram associé à la cote mesurée.");
++        var walk = new Feature(22,Map.of("highway","footway","bridge","yes","layer","1","surface","paving_stones","width","4"),
++                List.of(new Point(4,-22),new Point(4,22)));
++        var outline = new Feature(23,Map.of("man_made","bridge","layer","1"),
++                List.of(new Point(-3,-25),new Point(8,-25),new Point(8,25),new Point(-3,25),new Point(-3,-25)));
++        var lower = new Feature(24,Map.of("railway","rail"),List.of(new Point(-26,0),new Point(26,0)));
++        var data = new MapData(List.of(sampled,walk,outline,lower),List.of(),List.of(),new Elevation(32,new double[2][2]),"test");
++        var plan = GenerationPlan.create(zone,data,RegionalStyle.GENERAL,80,-64,319);
++        helper.assertTrue(block(plan,0,89,0).getBlock() instanceof BaseRailBlock,"Rail du tram sur le tablier mesuré.");
++        helper.assertTrue(block(plan,4,88,0).is(Blocks.STONE_BRICKS),"Chemin piéton au même niveau que le support du tram.");
++        helper.assertTrue(block(plan,3,89,0).isAir() && block(plan,5,89,0).isAir(),"La rive intérieure du chemin reste libre.");
++        helper.assertTrue(block(plan,4,81,0).getBlock() instanceof BaseRailBlock
++                && block(plan,4,82,0).isAir() && block(plan,4,83,0).isAir(),"Voie inférieure et gabarit conservés.");
++        helper.succeed();
++    }
++
++    private static net.minecraft.world.level.block.state.BlockState block(GenerationPlan plan,int x,int y,int z) {
++        short[] col=plan.columns[plan.index(x,z)];
++        int row=y-plan.bottom;
++        return row<0 || row>=col.length ? Blocks.AIR.defaultBlockState() : plan.state(col[row]);
 +    }
 +
 +    @GameTest
@@ -3589,6 +3728,134 @@ index 0000000..87a1f9b
 +        return new Ridge(x, z, low, high, start, end);
 +    }
 +}
+diff --git a/fabric/src/main/java/ign/minecraft/fabric/CadetDecor.java b/fabric/src/main/java/ign/minecraft/fabric/CadetDecor.java
+new file mode 100644
+index 0000000..121cfa6
+--- /dev/null
++++ b/fabric/src/main/java/ign/minecraft/fabric/CadetDecor.java
+@@ -0,0 +1,122 @@
++package ign.minecraft.fabric;
++
++import static ign.minecraft.fabric.Geography.*;
++
++import net.minecraft.core.Direction;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.StairBlock;
++
++import java.util.List;
++
++/** Observations specific to the public platforms of Cadet, Paris line 7. */
++final class CadetDecor {
++    private static final long STATION_NODE = 5528174520L;
++    static final List<String> CREDITS =
++            List.of(
++                    "Cadet · tympan nord-est, Clicsouris, CC BY-SA 3.0 ·"
++                        + " https://commons.wikimedia.org/wiki/File:M%C3%A9tro_de_Paris_-_Ligne_7_-_Cadet_05.jpg",
++                    "Cadet · sièges, Chabe01, CC BY-SA 4.0 ·"
++                        + " https://commons.wikimedia.org/wiki/File:Chaises_Station_Cadet_M%C3%A9tro_Paris_Ligne_7_-_Paris_IX_(FR75)_-_2022-06-24_-_1.jpg",
++                    "Cadet · vue du tympan nord-est, Chabe01, CC BY-SA 4.0 ·"
++                        + " https://commons.wikimedia.org/wiki/File:Station_Cadet_M%C3%A9tro_Paris_Ligne_7_-_Paris_IX_(FR75)_-_2026-01-24_-_12.jpg");
++    private static final Block[] BACK = {
++        Blocks.BLUE_CONCRETE,
++        Blocks.WHITE_CONCRETE,
++        Blocks.RED_CONCRETE,
++        Blocks.WHITE_CONCRETE,
++        Blocks.BLUE_CONCRETE
++    };
++    private static final Block[] SEAT = {
++        Blocks.WARPED_STAIRS,
++        Blocks.SMOOTH_QUARTZ_STAIRS,
++        Blocks.RED_NETHER_BRICK_STAIRS,
++        Blocks.SMOOTH_QUARTZ_STAIRS,
++        Blocks.WARPED_STAIRS
++    };
++    // A block-scale outline of the white rider and horse on the blue, northwestern side.
++    private static final String[] RIDER = {"..#..", "..##.", ".####", "##.#.", "#..#."};
++
++    static boolean station(Feature f) {
++        return f.id() == STATION_NODE && f.line().size() == 1 && f.tag("railway").equals("station");
++    }
++
++    static void render(GenerationPlan plan, MetroStationHall hall) {
++        double eastSign = hall.ux >= 0 ? 1 : -1;
++        double end = eastSign > 0 ? hall.to : hall.from;
++        var bounds =
++                Raster.bounds(
++                        List.of(
++                                hall.at(end - eastSign * 1.6, hall.left),
++                                hall.at(end - eastSign * 1.6, hall.right),
++                                hall.at(end + eastSign * 3, hall.left),
++                                hall.at(end + eastSign * 3, hall.right)),
++                        plan.radius);
++        for (int z = bounds.minZ(); z <= bounds.maxZ(); z++)
++            for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
++                Point p = new Point(x, z);
++                double distance = eastSign * (hall.u(p) - end), v = hall.v(p);
++                if (distance < -1.6 || distance > 3 || v < hall.left || v > hall.right) continue;
++                Point inward = hall.at(hall.u(p) - eastSign * 1.6, v);
++                int ix = (int) Math.round(inward.x()), iz = (int) Math.round(inward.z());
++                if (!plan.contains(ix, iz)) continue;
++                int index = plan.index(x, z);
++                for (int y = hall.railY + 2; y <= hall.railY + 7; y++) {
++                    var old = MetroStations.block(plan, index, y);
++                    if (!old.isSolidRender() || old.is(Blocks.SEA_LANTERN)) continue;
++                    boolean face = MetroStations.block(plan, plan.index(ix, iz), y).isAir();
++                    boolean soffit =
++                            distance < 1
++                                    && MetroStations.block(plan, index, y - 1).isAir()
++                                    && y >= hall.railY + 5;
++                    if (!face && !soffit) continue;
++                    double lateral = eastSign > 0 ? v - hall.left : hall.right - v;
++                    double fraction = lateral / (hall.right - hall.left);
++                    int height = y - hall.railY;
++                    Block tile;
++                    if (fraction <= 0.38 && height <= 6) {
++                        int col = Math.clamp((int) (fraction / 0.38 * 5), 0, 4);
++                        tile =
++                                RIDER[6 - height].charAt(col) == '#'
++                                        ? Blocks.WHITE_CONCRETE
++                                        : Blocks.BLUE_CONCRETE;
++                    } else if (height >= 5) {
++                        int stripe = Math.floorMod((int) Math.floor(lateral + height - 5), 4);
++                        tile = stripe < 2 ? Blocks.RED_CONCRETE : Blocks.WHITE_CONCRETE;
++                    } else {
++                        tile = fraction > 0.76 ? Blocks.BLUE_CONCRETE : Blocks.WHITE_CONCRETE;
++                    }
++                    plan.put(index, y, tile);
++                }
++            }
++        for (Feature platform : hall.platforms) {
++            if (!MetroStations.publicUse(platform)) continue;
++            Point middle = MetroStationHall.centre(platform.line());
++            double v = hall.v(middle);
++            boolean lower = v < (hall.left + hall.right) / 2;
++            double outer = lower ? hall.left : hall.right;
++            double seatV = outer + (lower ? 2.05 : -2.05);
++            Direction back =
++                    MetroStationHall.direction(
++                            (lower ? 1 : -1) * hall.uz, (lower ? -1 : 1) * hall.ux);
++            for (int s = 0; s < 5; s++) {
++                Point p = hall.at(hall.u(middle) + eastSign * 8 + (s - 2) * 1.12, seatV);
++                int x = (int) Math.round(p.x()),
++                        z = (int) Math.round(p.z()),
++                        floor = hall.railY + 1;
++                int bx = x + back.getStepX(), bz = z + back.getStepZ();
++                if (!plan.contains(x, z) || !plan.contains(bx, bz)) continue;
++                int index = plan.index(x, z), backing = plan.index(bx, bz);
++                if (!MetroStations.block(plan, index, floor).is(Blocks.GRAY_CONCRETE)
++                        || !MetroStations.block(plan, index, floor + 1).isAir()) continue;
++                plan.put(
++                        index,
++                        floor + 1,
++                        SEAT[s].defaultBlockState().setValue(StairBlock.FACING, back));
++                plan.put(backing, floor + 1, BACK[s]);
++            }
++        }
++    }
++
++    private CadetDecor() {}
++}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/CommonsPhotos.java b/fabric/src/main/java/ign/minecraft/fabric/CommonsPhotos.java
 new file mode 100644
 index 0000000..b396812
@@ -4424,10 +4691,10 @@ index 0000000..cd7ed1e
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/GeoHttp.java b/fabric/src/main/java/ign/minecraft/fabric/GeoHttp.java
 new file mode 100644
-index 0000000..d6873ef
+index 0000000..fdf7d05
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/GeoHttp.java
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,37 @@
 +package ign.minecraft.fabric;
 +
 +import java.io.IOException;
@@ -4436,12 +4703,16 @@ index 0000000..d6873ef
 +
 +final class GeoHttp {
 +    static byte[] get(URI uri, int maximum) throws IOException, InterruptedException {
++        return get(uri, maximum, 15_000);
++    }
++
++    static byte[] get(URI uri, int maximum, int readTimeoutMillis) throws IOException, InterruptedException {
 +        if (Thread.currentThread().isInterrupted()) {
 +            throw new InterruptedException();
 +        }
 +        var connection = (HttpURLConnection) uri.toURL().openConnection();
 +        connection.setConnectTimeout(8_000);
-+        connection.setReadTimeout(15_000);
++        connection.setReadTimeout(readTimeoutMillis);
 +        connection.setRequestProperty("User-Agent", "Minalac-Fabric/0.4 (+https://github.com/ignfab-minalac/minalac)");
 +        try {
 +            if (connection.getResponseCode() != 200) {
@@ -4876,10 +5147,10 @@ index 0000000..995773f
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/ImportRecord.java b/fabric/src/main/java/ign/minecraft/fabric/ImportRecord.java
 new file mode 100644
-index 0000000..37ef997
+index 0000000..3a8163b
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/ImportRecord.java
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,96 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -4936,10 +5207,13 @@ index 0000000..37ef997
 +        if (data.source().contains("Mapzen")) sources.add("Mapzen Terrain Tiles · https://registry.opendata.aws/terrain-tiles/");
 +        data.transport().stream().map(f -> f.tag("source:observation")).filter(s -> !s.isEmpty())
 +            .distinct().sorted().forEach(sources::add);
++        var photos = new ArrayList<>(data.imagery().photoCredits());
++        if (data.transport().stream().anyMatch(f -> CadetDecor.station(f)
++            && Math.abs(f.line().getFirst().x()) <= radius && Math.abs(f.line().getFirst().z()) <= radius)) photos.addAll(CadetDecor.CREDITS);
 +        return new ImportRecord(version, retrievedAt.toString(), area, frame, datum, style,
 +            "© les contributeurs d’OpenStreetMap · ODbL · https://www.openstreetmap.org/copyright",
 +            bdTopo, roadSections, railSections, data.source(), 2.0 * radius / (data.elevation().samples().length - 1),
-+            new Coverage(size * size, lidar, classified, aerial), List.copyOf(sources), data.imagery().photoCredits());
++            new Coverage(size * size, lidar, classified, aerial), List.copyOf(sources), List.copyOf(photos));
 +    }
 +
 +    private static List<String> sectionIds(MapData data, boolean rail) {
@@ -5421,10 +5695,10 @@ index 0000000..4df6ced
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/MetroAccess.java b/fabric/src/main/java/ign/minecraft/fabric/MetroAccess.java
 new file mode 100644
-index 0000000..3d56ffe
+index 0000000..c334d74
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/MetroAccess.java
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,570 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -5455,7 +5729,8 @@ index 0000000..3d56ffe
 +            double radius,
 +            double progress,
 +            Direction uphill,
-+            boolean steps) {
++            boolean steps,
++            boolean stairRun) {
 +        boolean edge() {
 +            return distance > radius;
 +        }
@@ -5568,6 +5843,7 @@ index 0000000..3d56ffe
 +                }
 +            }
 +        fitStairLandings(paths, heights);
++        connectIsolatedStairs(entrances, paths, heights, corridor);
 +        for (Feature f : paths) {
 +            var points = f.line();
 +            int first = heights.getOrDefault(points.getFirst(), hall.hallY),
@@ -5593,6 +5869,83 @@ index 0000000..3d56ffe
 +                    && Set.of("turnstile", "ticket_gate").contains(f.tag("barrier"))
 +                    && corridor.stream().anyMatch(p -> p.distance(f.line().getFirst()) < 6))
 +                gates.add(f);
++    }
++
++    /**
++     * A public street stair can be the only mapped part of the passenger entrance. Extend its lower
++     * end, then cross above the tracks at concourse level before descending on each side.
++     */
++    private void connectIsolatedStairs(
++            List<Feature> entrances,
++            List<Feature> paths,
++            Map<Point, Integer> heights,
++            List<Point> corridor) {
++        for (Feature entrance : entrances) {
++            Point node = entrance.line().getFirst();
++            Set<Point> component = new HashSet<>();
++            component.add(node);
++            boolean changed;
++            do {
++                changed = false;
++                for (Feature path : paths) {
++                    if (steps(path) && path.line().stream().anyMatch(component::contains))
++                        changed |= component.addAll(path.line());
++                }
++            } while (changed);
++            if (component.size() <= 1 || corridor.stream().anyMatch(component::contains)) continue;
++            Mouth mouth =
++                    mouths.stream()
++                            .filter(m -> m.label != null && m.label.id() == entrance.id())
++                            .findFirst()
++                            .orElse(null);
++            if (mouth == null) continue;
++            Point lower =
++                    paths.stream()
++                            .filter(MetroAccess::steps)
++                            .flatMap(
++                                    f ->
++                                            java.util.stream.Stream.of(
++                                                    f.line().getFirst(), f.line().getLast()))
++                            .filter(p -> component.contains(p) && !p.equals(mouth.point))
++                            .min(
++                                    Comparator.<Point>comparingInt(
++                                                    p -> heights.getOrDefault(p, hall.hallY))
++                                            .thenComparingDouble(p -> -p.distance(mouth.point)))
++                            .orElse(null);
++            if (lower == null) continue;
++            int y = heights.getOrDefault(lower, hall.hallY);
++            Point tangent = mouth.inward;
++            double dx = tangent.x() - mouth.point.x(), dz = tangent.z() - mouth.point.z();
++            double len = Math.max(0.1, Math.hypot(dx, dz));
++            double run = Math.max(5, Math.abs(y - hall.hallY) * 2.1);
++            Point landing = new Point(lower.x() + dx * run / len, lower.z() + dz * run / len);
++            add(lower, landing, y, hall.hallY, 1.55, true);
++            // The crossover is level and above the trains. Each descent runs along its own
++            // platform after a short flat landing, avoiding a diagonal flight across either track.
++            double margin = Math.min(3, (hall.to - hall.from) / 4);
++            double u = Math.clamp(hall.u(landing), hall.from + margin, hall.to - margin);
++            List<Point> sides =
++                    hall.platforms.stream()
++                            .filter(MetroStations::publicUse)
++                            .map(p -> hall.at(u, hall.v(MetroStationHall.centre(p.line()))))
++                            .sorted(Comparator.comparingDouble(p -> p.distance(landing)))
++                            .toList();
++            double along = u < (hall.from + hall.to) / 2 ? 1 : -1;
++            double descent = Math.max(8, (hall.hallY - hall.railY - 1) * 2.45);
++            Point previous = landing;
++            for (Point side : sides) {
++                add(previous, side, hall.hallY, hall.hallY, 1.75, false);
++                double v = hall.v(side);
++                Point stairTop = hall.at(u + along * 3, v);
++                Point stairFoot =
++                        hall.at(
++                                Math.clamp(u + along * (3 + descent), hall.from + 1, hall.to - 1),
++                                v);
++                add(side, stairTop, hall.hallY, hall.hallY, 1.5, false);
++                add(stairTop, stairFoot, hall.hallY, hall.railY + 1, 1.4, true);
++                previous = side;
++            }
++        }
 +    }
 +
 +    /**
@@ -5728,7 +6081,8 @@ index 0000000..3d56ffe
 +                                        r.radius,
 +                                        length * t,
 +                                        facing,
-+                                        r.steps && r.ya != r.yb);
++                                        r.steps && r.ya != r.yb,
++                                        r.steps);
 +                        var samples =
 +                                grid.computeIfAbsent(plan.index(x, z), key -> new ArrayList<>());
 +                        // Keep both levels at a true crossing; join overlapping edges of the same
@@ -5856,7 +6210,7 @@ index 0000000..3d56ffe
 +    private void renderCell(int i, Cell c) {
 +        int x = i % plan.size - plan.radius, z = i / plan.size - plan.radius;
 +        int y = c.floor, ceiling = y + 4, terrain = plan.ground[i];
-+        boolean open = c.steps && ceiling >= terrain;
++        boolean open = c.stairRun && ceiling >= terrain;
 +        boolean inVault = hall.distance(new Point(x, z)) < 0.01 && y < hall.railY + 4;
 +        int rail = MetroStations.railAt(plan, i, hall.railY);
 +        if (rail != Integer.MIN_VALUE && y < rail + 3) return;
@@ -5917,10 +6271,10 @@ index 0000000..3d56ffe
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/MetroStationHall.java b/fabric/src/main/java/ign/minecraft/fabric/MetroStationHall.java
 new file mode 100644
-index 0000000..da342f9
+index 0000000..8942e62
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/MetroStationHall.java
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,315 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -5948,6 +6302,7 @@ index 0000000..da342f9
 +    int railY, hallY;
 +    String name, line = "";
 +    boolean paris;
++    private boolean cadet;
 +
 +    MetroStationHall(GenerationPlan plan, Feature first) {
 +        this.plan = plan;
@@ -6092,6 +6447,7 @@ index 0000000..da342f9
 +        for (Feature station : stations) {
 +            if (station.line().getFirst().distance(centre()) > 65) continue;
 +            if (name.isBlank()) name = station.tag("name");
++            cadet |= CadetDecor.station(station);
 +            depth = station.numeric("depth", depth, 5, 60);
 +            paris |= station.tag("network").contains("Métro de Paris");
 +        }
@@ -6220,6 +6576,7 @@ index 0000000..da342f9
 +                            List.of("", name, line.isBlank() ? "" : "Métro " + line),
 +                            Blocks.BLUE_CONCRETE);
 +                }
++        if (cadet) CadetDecor.render(plan,this);
 +    }
 +
 +    private Direction inward(double v) {
@@ -7484,10 +7841,10 @@ index 0000000..01265cf
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/RoadFurniture.java b/fabric/src/main/java/ign/minecraft/fabric/RoadFurniture.java
 new file mode 100644
-index 0000000..e13cb32
+index 0000000..fa6a27b
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/RoadFurniture.java
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,185 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -7553,7 +7910,9 @@ index 0000000..e13cb32
 +                    }
 +                    continue;
 +                }
-+                var coords = object.getAsJsonObject("geometry").getAsJsonArray("coordinates");
++                var geometry = object.getAsJsonObject("geometry");
++                var coords = geometry.getAsJsonArray("coordinates");
++                if (geometry.get("type").getAsString().equals("Polygon")) coords = coords.get(0).getAsJsonArray();
 +                List<Point> line = new ArrayList<>();
 +                for (JsonElement pair : coords) {
 +                    var p = pair.getAsJsonArray();
@@ -8410,10 +8769,10 @@ index 0000000..dd13d4f
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/StationPassages.java b/fabric/src/main/java/ign/minecraft/fabric/StationPassages.java
 new file mode 100644
-index 0000000..35b84d5
+index 0000000..b6ebc60
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/StationPassages.java
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,168 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -8423,6 +8782,7 @@ index 0000000..35b84d5
 +import java.util.List;
 +import net.minecraft.core.Direction;
 +import net.minecraft.tags.BlockTags;
++import net.minecraft.world.level.block.Block;
 +import net.minecraft.world.level.block.Blocks;
 +import net.minecraft.world.level.block.StairBlock;
 +
@@ -8540,6 +8900,13 @@ index 0000000..35b84d5
 +                    // Keep the entire ballast support around a live rail. Below tracks the gallery stays covered.
 +                    if (liveRail(plan, x, z, y + 3)) continue;
 +                    plan.fill(index, y + 1, y + 3, Blocks.AIR);
++                    for (Direction side : Direction.Plane.HORIZONTAL) {
++                        int nx = x + side.getStepX(), nz = z + side.getStepZ();
++                        // The lower half of a stair also exposes part of the neighbouring face.
++                        for (int h = y == bottomFloor ? y + 1 : y; h <= y + 3; h++)
++                            faceTerrain(plan, nx, h, nz, Blocks.SMOOTH_QUARTZ);
++                    }
++                    faceTerrain(plan, x, y + 4, z, Blocks.SMOOTH_STONE);
 +                    // The last riser needs its half-height nose where it meets the level platform.
 +                    if (y == bottomFloor)
 +                        plan.put(index, y, Blocks.POLISHED_ANDESITE);
@@ -8548,6 +8915,14 @@ index 0000000..35b84d5
 +                            Blocks.SMOOTH_SANDSTONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, uphill));
 +                }
 +        }
++    }
++
++    private static void faceTerrain(GenerationPlan plan, int x, int y, int z, Block lining) {
++        if (!plan.contains(x, z) || y >= plan.groundAt(x, z)) return;
++        int i = plan.index(x, z);
++        var existing = state(plan, i, y);
++        if ((existing.is(Blocks.DIRT) || existing.is(Blocks.STONE)) && !liveRail(plan, x, z, y))
++            plan.put(i, y, lining);
 +    }
 +
 +    private static boolean liveRail(GenerationPlan plan, int x, int z, int clearTo) {
@@ -8737,10 +9112,10 @@ index 0000000..787079a
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/SurfaceModel.java b/fabric/src/main/java/ign/minecraft/fabric/SurfaceModel.java
 new file mode 100644
-index 0000000..bd5de0b
+index 0000000..715a161
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/SurfaceModel.java
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,182 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.Area;
@@ -8749,6 +9124,7 @@ index 0000000..bd5de0b
 +import java.awt.image.BufferedImage;
 +import java.io.ByteArrayInputStream;
 +import java.io.IOException;
++import java.net.SocketTimeoutException;
 +import java.net.URI;
 +import java.nio.ByteBuffer;
 +import java.nio.ByteOrder;
@@ -8836,7 +9212,7 @@ index 0000000..bd5de0b
 +        int size = 2 * area.radius() + 1;
 +        int bytes = size * size * Float.BYTES;
 +        try {
-+            byte[] bil = GeoHttp.get(request(area, product), bytes);
++            byte[] bil = raster(request(area, product), bytes);
 +            if (bil.length != bytes) {
 +                throw new IOException("Taille BIL inattendue (" + bil.length + " octets)");
 +            }
@@ -8844,6 +9220,16 @@ index 0000000..bd5de0b
 +        } catch (IOException e) {
 +            LOG.log(System.Logger.Level.WARNING, "IGN LiDAR HD " + product + " indisponible : " + e.getMessage());
 +            return null;
++        }
++    }
++
++    private static byte[] raster(URI uri, int limit) throws IOException, InterruptedException {
++        try {
++            return GeoHttp.get(uri, limit);
++        } catch (SocketTimeoutException slowTile) {
++            // Rendering a new WMS tile can take longer than a cached tile of the same size.
++            LOG.log(System.Logger.Level.INFO, "Nouvel essai pour une tuile LiDAR IGN lente.");
++            return GeoHttp.get(uri, limit, 35_000);
 +        }
 +    }
 +
@@ -8856,7 +9242,7 @@ index 0000000..bd5de0b
 +            + "&LAYERS=IGNF_LIDAR-HD_CLASS&STYLES=cartes-classes&CRS=EPSG:3857&FORMAT=image%2Fpng"
 +            + "&WIDTH=" + size + "&HEIGHT=" + size + "&BBOX=" + bbox);
 +        try {
-+            byte[] png = GeoHttp.get(uri, size * size * 4 + 16_384);
++            byte[] png = raster(uri, size * size * 4 + 16_384);
 +            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
 +            if (image == null || image.getWidth() != size || image.getHeight() != size) {
 +                throw new IOException("Format inattendu pour la classification LiDAR.");
@@ -8914,10 +9300,10 @@ index 0000000..bd5de0b
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/SurfacePlatforms.java b/fabric/src/main/java/ign/minecraft/fabric/SurfacePlatforms.java
 new file mode 100644
-index 0000000..3acb987
+index 0000000..99d9072
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/SurfacePlatforms.java
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,592 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -8951,6 +9337,7 @@ index 0000000..3acb987
 +    private final List<Feature> stops;
 +    private final List<Platform> platforms = new ArrayList<>();
 +    private final Map<Long, Platform> shelters = new HashMap<>();
++    private final Set<Platform> coveredStops = new java.util.HashSet<>();
 +    private final List<Feature> roofs;
 +    private final List<Feature> entranceWalks;
 +    private final List<Raster.Segment> bridgeWalks;
@@ -9054,6 +9441,8 @@ index 0000000..3acb987
 +            Platform nearest = null;
 +            double best = 6;
 +            for (var p : platforms) {
++                String target = roof.tag("minalac:platform:way");
++                if (!target.isEmpty() && !target.equals(Long.toString(p.feature.id()))) continue;
 +                if (p.layer > 0 && roof.tag("level").equals("0")) continue;
 +                double d = distance(centre, p.axis);
 +                if (p.tram) {
@@ -9071,6 +9460,18 @@ index 0000000..3acb987
 +                }
 +            }
 +            if (nearest != null) shelters.put(roof.id(), nearest);
++        }
++        coveredStops.addAll(shelters.values());
++        for (var p : platforms) {
++            if (!p.tram || p.feature.tag("name").isEmpty() || Raster.length(p.feature.line()) > 10) continue;
++            // A bridge boundary can split a boarding edge. A short adjoining piece of the same
++            // named stop does not need another inferred roof next to its mapped shelter.
++            for (var covered : shelters.values()) {
++                if (!covered.tram || !covered.feature.tag("name").equals(p.feature.tag("name"))) continue;
++                var line = p.feature.line();
++                var other = covered.feature.line();
++                if (other.contains(line.getFirst()) || other.contains(line.getLast())) coveredStops.add(p);
++            }
 +        }
 +    }
 +
@@ -9148,7 +9549,7 @@ index 0000000..3acb987
 +                boolean enclosed = overhead(seat.x, seat.z, seat.height + 3, 5);
 +                if (p.tram
 +                        && p.feature.tagged("shelter")
-+                        && !shelters.containsValue(p)
++                        && !coveredStops.contains(p)
 +                        && !enclosed) canopy(t, p, seat, deck, facing);
 +                sign(p, seat, facing);
 +                Seat bench =
@@ -9593,10 +9994,10 @@ index 0000000..7ee599c
 +}
 diff --git a/fabric/src/main/java/ign/minecraft/fabric/Transport.java b/fabric/src/main/java/ign/minecraft/fabric/Transport.java
 new file mode 100644
-index 0000000..797584c
+index 0000000..9f4c0bd
 --- /dev/null
 +++ b/fabric/src/main/java/ign/minecraft/fabric/Transport.java
-@@ -0,0 +1,1040 @@
+@@ -0,0 +1,1077 @@
 +package ign.minecraft.fabric;
 +
 +import static ign.minecraft.fabric.Geography.*;
@@ -10033,6 +10434,7 @@ index 0000000..797584c
 +
 +    void render() {
 +        prepareRailNetwork();
++        alignSharedTramDecks();
 +        var allTracks = new ArrayList<RailLayout>();
 +        for (var entry : layers.entrySet()) {
 +            Cell[] cells = entry.getValue();
@@ -10073,6 +10475,42 @@ index 0000000..797584c
 +                plan.fill(i,y+2,y+height-1,Blocks.IRON_BARS);
 +                plan.put(i,y+height,Blocks.LANTERN);
 +                fittings[i] = true;
++            }
++        }
++    }
++
++    /** A road and a tram carried by the same bridge have one deck. Use the surveyed rail grade. */
++    private void alignSharedTramDecks() {
++        var distances = new HashMap<Integer, int[]>();
++        for (RailSpan span : railSpans) {
++            Route r = span.route();
++            if (r.level() <= 0 || !tram(r) || r.feature().roadSurvey() == null) continue;
++            Feature outline = surfaces.deckFor(r.feature(), r.level());
++            if (outline == null) continue;
++            int[] nearest = distances.computeIfAbsent(r.level(), k -> {
++                int[] values = new int[plan.ground.length];
++                java.util.Arrays.fill(values, Integer.MAX_VALUE);
++                return values;
++            });
++            Cell[] cells = layers.get(r.level());
++            for (Step step : span.path()) {
++                if (!plan.contains(step.x(),step.z()) || !TransportSurfaces.inside(outline,step.x(),step.z())
++                    || !Double.isFinite(r.feature().roadSurvey().elevationAt(new Point(step.x(),step.z())))) continue;
++                int bed = railBed(step.x(),step.z(),true,r.level());
++                for (int dz = -12; dz <= 12; dz++) for (int dx = -12; dx <= 12; dx++) {
++                    int sq = dx * dx + dz * dz, x = step.x() + dx, z = step.z() + dz;
++                    if (sq > 144 || !plan.contains(x,z)) continue;
++                    int i = plan.index(x,z);
++                    Cell c = cells[i];
++                    if (sq >= nearest[i] || c == null || c.route().outline() != outline
++                        || !TransportSurfaces.inside(outline,x,z)) continue;
++                    nearest[i] = sq;
++                    boolean edge = false;
++                    for (Direction side : Direction.Plane.HORIZONTAL) {
++                        if (!TransportSurfaces.inside(outline,x + side.getStepX(),z + side.getStepZ())) edge = true;
++                    }
++                    cells[i] = new Cell(c.route(),bed,c.distance(),c.progress(),c.walk(),c.edge() && edge,c.portal(),c.angle());
++                }
 +            }
 +        }
 +    }
@@ -11290,10 +11728,10 @@ index 0000000..d5d4431
 +}
 diff --git a/fabric/src/main/resources/minalac/road-observations.geojson b/fabric/src/main/resources/minalac/road-observations.geojson
 new file mode 100644
-index 0000000..8d8169a
+index 0000000..8fbb867
 --- /dev/null
 +++ b/fabric/src/main/resources/minalac/road-observations.geojson
-@@ -0,0 +1,146 @@
+@@ -0,0 +1,185 @@
 +{
 +  "type": "FeatureCollection",
 +  "features": [
@@ -11434,6 +11872,45 @@ index 0000000..8d8169a
 +          [
 +            -0.59108022,
 +            47.49059302
++          ]
++        ]
++      }
++    },
++    {
++      "type": "Feature",
++      "id": -970000004,
++      "properties": {
++        "amenity": "shelter",
++        "shelter_type": "public_transport",
++        "layer": "2",
++        "roof:material": "glass",
++        "minalac:platform:way": "835015304",
++        "source:observation": "IGN BD ORTHO, emprise du toit vitré du quai est des Gares, incertitude horizontale 1 m · https://data.geopf.fr/wms-r/wms · Antimuonium, 15 août 2026, CC BY-SA 4.0 · https://commons.wikimedia.org/wiki/File:Station_de_tramway_Les_Gares,_Angers,_2026.jpg"
++      },
++      "geometry": {
++        "type": "Polygon",
++        "coordinates": [
++          [
++            [
++              -0.55540831,
++              47.46471691
++            ],
++            [
++              -0.55536308,
++              47.46472051
++            ],
++            [
++              -0.5552979,
++              47.46437967
++            ],
++            [
++              -0.55534313,
++              47.46437607
++            ],
++            [
++              -0.55540831,
++              47.46471691
++            ]
 +          ]
 +        ]
 +      }
