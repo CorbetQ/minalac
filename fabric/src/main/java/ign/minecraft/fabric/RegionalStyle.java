@@ -9,6 +9,7 @@ enum RegionalStyle {
     NORMANDIE("Normandie", "white_terracotta", "stripped_dark_oak_log", "deepslate_tiles", "stone_bricks", "dark_oak", 2),
     NORD("Nord", "bricks", "smooth_sandstone", "deepslate_bricks", "stone_bricks", "dark_oak", 1),
     ALSACE("Alsace", "white_terracotta", "stripped_spruce_log", "bricks", "granite", "spruce", 2),
+    VAL_DE_LOIRE("Val de Loire", "smooth_sandstone", "cut_sandstone", "deepslate_tiles", "andesite", "dark_oak", 2),
     ATLANTIQUE("Façade atlantique", "smooth_quartz", "calcite", "bricks", "smooth_sandstone", "oak", 1),
     SUD_OUEST("Sud-Ouest", "bricks", "terracotta", "orange_terracotta", "smooth_sandstone", "dark_oak", 1),
     MASSIF_CENTRAL("Massif central", "tuff_bricks", "polished_andesite", "deepslate_tiles", "tuff", "spruce", 2),
@@ -45,7 +46,8 @@ enum RegionalStyle {
         new Centre(49.18, -0.37, NORMANDIE), new Centre(49.44, 1.10, NORMANDIE),
         new Centre(50.63, 3.06, NORD), new Centre(49.90, 2.30, NORD),
         new Centre(48.58, 7.75, ALSACE), new Centre(47.75, 7.34, ALSACE),
-        new Centre(47.22, -1.55, ATLANTIQUE), new Centre(46.16, -1.15, ATLANTIQUE),
+        new Centre(47.47, -0.55, VAL_DE_LOIRE), new Centre(47.26, -0.08, VAL_DE_LOIRE),
+        new Centre(47.39, 0.69, VAL_DE_LOIRE), new Centre(47.22, -1.55, ATLANTIQUE), new Centre(46.16, -1.15, ATLANTIQUE),
         new Centre(44.84, -0.58, SUD_OUEST), new Centre(43.60, 1.44, SUD_OUEST),
         new Centre(45.78, 3.08, MASSIF_CENTRAL), new Centre(45.04, 3.88, MASSIF_CENTRAL),
         new Centre(45.19, 5.73, ALPES), new Centre(45.83, 6.86, ALPES), new Centre(46.68, 5.55, ALPES),
@@ -114,7 +116,7 @@ enum RegionalStyle {
 
     private String accentWall() {
         return switch (this) {
-            case BASSIN_PARISIEN, MEDITERRANEE, ATLANTIQUE -> "white_terracotta";
+            case BASSIN_PARISIEN, MEDITERRANEE, ATLANTIQUE, VAL_DE_LOIRE -> "white_terracotta";
             case BRETAGNE, ALPES, CORSE, MASSIF_CENTRAL -> "stone_bricks";
             case NORMANDIE, ALSACE -> "yellow_terracotta";
             case ANTILLES, OCEAN_INDIEN, ATLANTIQUE_NORD -> "light_blue_terracotta";

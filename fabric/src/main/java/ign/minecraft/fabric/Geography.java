@@ -36,7 +36,11 @@ final class Geography {
         }
     }
 
-    record Feature(long id, Map<String, String> tags, List<Point> line) {
+    record Feature(long id, Map<String, String> tags, List<Point> line, List<List<Point>> holes) {
+        Feature(long id, Map<String, String> tags, List<Point> line) {
+            this(id, tags, line, List.of());
+        }
+
         String tag(String key) {
             return tags.getOrDefault(key, "");
         }
@@ -55,7 +59,11 @@ final class Geography {
     record Water(Feature feature, boolean polygon, List<List<Point>> holes) {}
 
     record MapData(List<Feature> transport, List<Building> buildings, List<Water> water,
-                   Elevation elevation, String source) {}
+                   Elevation elevation, String source, Imagery imagery, SurfaceModel surface, Landscape landscape) {
+        MapData(List<Feature> transport, List<Building> buildings, List<Water> water, Elevation elevation, String source) {
+            this(transport, buildings, water, elevation, source, Imagery.NONE, SurfaceModel.NONE, Landscape.empty());
+        }
+    }
 
     record Elevation(int radius, double[][] samples) {
         double at(double x, double z) {

@@ -23,8 +23,12 @@ final class GeoData {
 
     static MapData fetch(Area area) throws IOException, InterruptedException {
         var features = OpenStreetMap.download(area);
-        var relief = relief(area);
-        return new MapData(features.transport(), features.buildings(), features.water(), relief.elevation(), relief.source());
+        var terrain = SurfaceModel.terrain(area);
+        var relief = terrain != null ? new Relief(terrain, "IGN LiDAR HD (MNT)") : relief(area);
+        var surface = SurfaceModel.fetch(area);
+        var imagery = Imagery.fetch(area, features.buildings(), features.transport());
+        return new MapData(features.transport(), features.buildings(), features.water(), relief.elevation(),
+            relief.source(), imagery, surface, features.landscape());
     }
 
     private static Relief relief(Area area) throws IOException, InterruptedException {

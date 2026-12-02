@@ -1,7 +1,10 @@
 package ign.minecraft.fabric;
 
+import java.io.IOException;
+import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -9,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
 
 final class GenerationJob {
     private static final int PLACEMENT_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE
@@ -18,11 +22,13 @@ final class GenerationJob {
     private final CommandSourceStack source;
     private final ServerLevel level;
     private final BlockPos origin;
-    private final CompletableFuture<GenerationPlan> prepared = new CompletableFuture<>();
+    private record Prepared(GenerationPlan plan, ImportRecord record) {}
+    private final CompletableFuture<Prepared> prepared = new CompletableFuture<>();
     private final Thread worker;
     private final BlockPos.MutableBlockPos position = new BlockPos.MutableBlockPos();
 
     private GenerationPlan plan;
+    private ImportRecord record;
     private int chunkX;
     private int chunkZ;
     private int x;
@@ -44,7 +50,12 @@ final class GenerationJob {
         worker = Thread.ofVirtual().name("minalac-preparation").unstarted(() -> {
             try {
                 var data = demo ? Demo.data() : GeoData.fetch(area);
-                prepared.complete(GenerationPlan.create(area, data, style, anchor, minY, maxY));
+                Instant retrievedAt = Instant.now();
+                var result = GenerationPlan.create(area, data, style, anchor, minY, maxY);
+                var metadata = demo ? null : ImportRecord.from(area, data, origin.getX(), result.anchorY,
+                    origin.getZ(), result.reliefScale, style.label, FabricLoader.getInstance()
+                        .getModContainer("minalac").orElseThrow().getMetadata().getVersion().getFriendlyString(), retrievedAt);
+                prepared.complete(new Prepared(result, metadata));
             } catch (Exception failure) {
                 prepared.completeExceptionally(failure);
             } catch (Error error) {
@@ -76,7 +87,9 @@ final class GenerationJob {
                 if (!prepared.isDone()) {
                     return false;
                 }
-                plan = prepared.join();
+                Prepared result = prepared.join();
+                plan = result.plan();
+                record = result.record();
                 if (plan.reliefScale < 0.999) {
                     MinalacMod.tell(source, "Relief ajusté à " + Math.round(plan.reliefScale * 100)
                         + " % de sa hauteur pour tenir dans le monde.");
@@ -84,7 +97,9 @@ final class GenerationJob {
                 chunkZ = (origin.getZ() - plan.radius) >> 4;
                 chunkX = (origin.getX() - plan.radius) >> 4;
                 beginChunk();
-                MinalacMod.tell(source, "Minalac commence la construction · " + plan.source + ".");
+                MinalacMod.tell(source, "Minalac commence la construction · sol central Y " + plan.anchorY
+                    + " · " + plan.source + (record == null ? "" : " · " + plan.imagery.attribution())
+                    + (plan.surface.available() ? " · hauteurs LiDAR IGN" : "") + ".");
             }
             return place();
         } catch (RuntimeException failure) {
@@ -126,8 +141,17 @@ final class GenerationJob {
                         beginChunk();
                         return false;
                     }
-                    String attribution = plan.source.equals("démonstration hors ligne")
-                        ? plan.source : "© les contributeurs d’OpenStreetMap (ODbL) · altitude " + plan.source;
+                    String attribution = plan.source;
+                    if (record != null) {
+                        attribution = "© les contributeurs d’OpenStreetMap (ODbL) · altitude " + plan.source
+                            + (record.includesIgnBdTopoWater() ? " · hydrographie IGN BD TOPO" : "");
+                        try {
+                            record.write(level.getServer().getWorldPath(LevelResource.ROOT));
+                        } catch (IOException failure) {
+                            MinalacMod.LOGGER.warn("Écriture de la fiche de provenance impossible", failure);
+                            MinalacMod.tell(source, "La construction est terminée. La fiche de provenance n’a pas pu être enregistrée.");
+                        }
+                    }
                     MinalacMod.tell(source, "Minalac a terminé autour de X " + origin.getX() + " Z " + origin.getZ()
                         + " · " + plan.style.label + " · " + attribution + ".");
                     return true;

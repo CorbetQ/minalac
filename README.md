@@ -7,44 +7,27 @@ Generate sandbox games compatible maps with geo data from IGN (Institut national
 
 ## Mod Fabric pour Minecraft Java 26.1.2
 
-Minalac peut reconstruire un quartier directement dans le monde Minecraft. Le mod
-importe les rues, les voies ferrées, l’hydrographie et les empreintes des bâtiments
-d’OpenStreetMap. Le relief provient du RGE ALTI® de l’IGN dans les zones couvertes
-et de Terrain Tiles ailleurs.
+Minalac reconstruit un quartier directement dans le monde Minecraft. Dans les zones couvertes, le mod croise les tracés OpenStreetMap, le relief et les hauteurs LiDAR HD de l’IGN, l’orthophoto et les contours d’eau de la BD TOPO. Une photo Wikimedia Commons associée à un édifice ou un pont peut préciser le choix des matériaux. Le rapport d’Angers donne les mesures obtenues sur les sauvegardes. [Audit du générateur](fabric/audit/ANGERS.md)
 
 ### Installer et générer
 
-1. Lance Minecraft Java **26.1.2** avec **Fabric Loader 0.19.3** ou plus récent et Java 25.
-2. Place le JAR de Minalac et [Fabric API pour 26.1.2](https://modrinth.com/mod/fabric-api/version/0.145.4%2B26.1.2) dans le dossier `mods`.
-3. Ouvre de préférence un monde plat de test en Créatif, avec les commandes activées.
-   En multijoueur, installe les deux JAR sur le serveur et lance la commande en tant qu’opérateur.
-4. Essaie `/minalac demo` pour voir hors ligne un quartier avec rails, viaduc, tunnel et bâtiments.
-   Pour une zone réelle, utilise par exemple `/minalac importer 48.853 2.3499 96`.
-   Le dernier nombre est le rayon en mètres, de 32 à 256. La zone est carrée, à l’échelle
-   d’environ un bloc par mètre, et se construit autour de ta position X/Z. Les blocs
-   existants sont remplacés dans la zone générée. Le chat indique la hauteur du sol central.
-5. Utilise `/minalac statut` pour suivre la construction. Ajoute une palette à la commande
-   pour choisir le style, par exemple `/minalac demo bretagne` ou
-   `/minalac importer 48.853 2.3499 96 bassin_parisien`. La touche Tab affiche les choix.
+1. Lance Minecraft Java **26.1.2** avec **Java 25** et **Fabric Loader 0.19.3** ou compatible.
+2. Place le JAR de Minalac et le JAR de Fabric API dans le dossier `mods`. [Version de Fabric API testée](https://modrinth.com/mod/fabric-api/version/0.145.4%2B26.1.2)
+3. Ouvre un monde plat en Créatif, commandes activées. En multijoueur, installe les deux JAR sur le serveur et utilise un compte opérateur. L’import remplace les blocs dans le carré choisi autour de ta position X/Z.
+4. Pour le centre d’Angers, lance `/minalac importer 47.47152 -0.55665 256`. Pour Saint-Laud, utilise un autre monde ou une autre position et lance `/minalac importer 47.4646 -0.5567 144`.
+5. Suis la construction avec `/minalac statut`. Le rayon accepté va de 32 à 256 mètres, soit un côté de 65 à 513 blocs. Le nord correspond à −Z. Le chat indique la hauteur du sol central et les sources disponibles.
+
+La commande `/minalac demo` fonctionne hors ligne. L’import géographique demande une connexion Internet. La palette régionale est automatique et peut être choisie à la fin de la commande, par exemple `/minalac demo bretagne`. La touche Tab affiche les choix.
 
 ### Détails de génération
 
-- Des chaussées de largeur variable, des marquages et des trottoirs surélevés
-  sont générés à partir des catégories et attributs de la voirie.
-- Les voies ferrées utilisent les formes de rails de Minecraft. Ponts et viaducs
-  ont des tabliers et des piles. Les tunnels sont creusés avec un revêtement et de l’éclairage.
-- Les bâtiments suivent leur emprise cartographiée dans OpenStreetMap quand elle est
-  disponible, y compris les cours des multipolygones complets. Le rendu ajoute
-  des étages, des entrées, des fenêtres, des fondations et des toits de formes variées.
-- Quatorze palettes régionales couvrent notamment la Bretagne, l’Alsace, les Alpes,
-  le Sud-Ouest, la Méditerranée, la Corse et plusieurs territoires d’outre-mer.
-  Une palette générale est aussi disponible. Les formes, hauteurs et matériaux
-  balisés dans OpenStreetMap priment sur les choix procéduraux pris en charge.
+- Le terrain et les sommets du bâti sont échantillonnés sur la même grille, à environ un mètre par bloc. Les hauteurs LiDAR distinguent nef, tours, pans de toiture et auvents. En cas de couverture insuffisante, le mod s’appuie sur les hauteurs, étages et formes OSM puis sur la palette locale, dont celle du Val de Loire.
+- L’orthophoto guide les teintes des couvertures, chaussées et sols. Une photographie extérieure identifiée via OSM ou Wikidata affine les teintes des façades et de la maçonnerie. Les matériaux explicitement cartographiés ont priorité. La position des fenêtres et le dessin des portes restent estimés.
+- Les berges et les îles suivent les polygones hydrographiques. Les quais de gare, tabliers, chaussées, traversées piétonnes et trottoirs suivent les objets disponibles dans OSM. Les voies électrifiées reçoivent ballast, traverses et supports de caténaire. Les tunnels utilisent la couche et le tracé cartographiés, avec profondeur et revêtement estimés.
+- Les jardins, places, parkings et talus se différencient au sol. La classification LiDAR et les hauteurs de sursol guident la canopée. Le générateur réserve les chaussées, les rails et les quais avant de placer la végétation.
+- Chaque import réel achevé écrit une fiche JSON dans `minalac/imports/` du monde, avec le repère géographique, l’échelle verticale, la couverture effective des rasters, les sources et les crédits photographiques. La date consignée est celle de récupération. Les sources peuvent correspondre à différentes campagnes.
 
-Les détails de construction et les hauteurs des ouvrages sont estimés quand les
-données géographiques ne les renseignent pas. Une relation OpenStreetMap dont
-certains fragments sont absents de la réponse peut être omise. La génération
-importe une zone à la fois et l’import réel demande une connexion Internet.
+Hors couverture du MNT LiDAR, le relief utilise le RGE ALTI® puis Terrain Tiles. Les détails d’un ouvrage souterrain, d’une façade ou d’un cours d’eau dépendent des relevés disponibles. [LiDAR HD](https://geoservices.ign.fr/lidarhd) · [BD ORTHO®](https://geoservices.ign.fr/bdortho) · [BD TOPO®](https://geoservices.ign.fr/bdtopo) · [RGE ALTI®](https://geoservices.ign.fr/rgealti) · [OpenStreetMap](https://www.openstreetmap.org/copyright) · [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 
 ### Compiler le mod ou lancer les tests
 
@@ -56,10 +39,6 @@ Avec Java 25, depuis la racine du dépôt.
 ```
 
 Le JAR installable se trouve dans `fabric/build/libs/`.
-
-Sources des données [OpenStreetMap, ODbL](https://www.openstreetmap.org/copyright),
-[IGN RGE ALTI®](https://geoservices.ign.fr/rgealti) et
-[Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
 
 ## Project Support
 

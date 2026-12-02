@@ -16,10 +16,14 @@ final class GenerationPlan {
     final int bottom;
     final int ceiling;
     final RegionalStyle style;
+    final Imagery imagery;
+    final SurfaceModel surface;
+    final int anchorY;
     final String source;
     final double reliefScale;
     final int[] ground;
     final int[] water;
+    final byte[] waterDepth;
     final int[] roadDeck;
     final short[][] columns;
     private final Map<BlockState, Short> indices = new HashMap<>();
@@ -30,10 +34,13 @@ final class GenerationPlan {
             throw new IllegalArgumentException("Choisis un point à au moins 27 blocs du bas et 38 blocs du haut du monde.");
         }
         var plan = new GenerationPlan(area, data, style, anchor, minY, maxY);
-        plan.addWater(data.water());
+        data.landscape().paintGround(plan);
+        WaterRaster.render(plan, data.water());
         var transport = Transport.prepare(plan, data.transport());
         new Buildings(plan, transport).render(data.buildings());
         transport.render();
+        SurveyedStructures.render(plan, transport);
+        data.landscape().addDetails(plan, transport);
         return plan;
     }
 
@@ -42,9 +49,12 @@ final class GenerationPlan {
         size = radius * 2 + 1;
         ceiling = maxY;
         this.style = style;
+        imagery = data.imagery();
+        surface = data.surface();
         source = data.source();
         ground = new int[size * size];
         water = new int[size * size];
+        waterDepth = new byte[size * size];
         roadDeck = new int[size * size];
         Arrays.fill(water, Integer.MIN_VALUE);
         Arrays.fill(roadDeck, Integer.MIN_VALUE);
@@ -61,23 +71,28 @@ final class GenerationPlan {
                 max = Math.max(max, value);
             }
         }
-        double down = (anchor - Math.max(minY + 25, anchor - 88)) / Math.max(1, centre - min);
-        double up = (Math.min(maxY - 36, anchor + 88) - anchor) / Math.max(1, max - centre);
-        reliefScale = Math.min(1, Math.min(down, up));
-        bottom = anchor + (int) Math.round((min - centre) * reliefScale) - 21;
+        // A player starting on superflat may be only four blocks above bedrock.
+        // Shift the datum first to preserve measured relief wherever the dimension permits.
+        int floorLimit = minY + 25;
+        int roofReserve = Math.min(128, (maxY - minY) / 3);
+        int upperLimit = maxY - Math.max(38, roofReserve);
+        reliefScale = Math.min(1, (upperLimit - floorLimit) / Math.max(1.0, max - min));
+        int lowestAnchor = floorLimit - (int) Math.round((min - centre) * reliefScale);
+        int highestAnchor = upperLimit - (int) Math.round((max - centre) * reliefScale);
+        anchorY = Math.clamp(anchor, lowestAnchor, Math.max(lowestAnchor, highestAnchor));
+        bottom = anchorY + (int) Math.round((min - centre) * reliefScale) - 21;
 
-        short grass = id(Blocks.GRASS_BLOCK.defaultBlockState());
         short dirt = id(Blocks.DIRT.defaultBlockState());
         short stone = id(Blocks.STONE.defaultBlockState());
         for (int z = -radius; z <= radius; z++) {
             for (int x = -radius; x <= radius; x++) {
                 int index = index(x, z);
-                int y = anchor + (int) Math.round((elevation.at(x, z) - centre) * reliefScale);
+                int y = anchorY + (int) Math.round((elevation.at(x, z) - centre) * reliefScale);
                 ground[index] = y;
                 short[] column = new short[y - bottom + 1];
                 Arrays.fill(column, 0, column.length - 4, stone);
                 Arrays.fill(column, column.length - 4, column.length - 1, dirt);
-                column[column.length - 1] = grass;
+                column[column.length - 1] = id(Landscape.groundMaterial(imagery.rgbAt(x, z)).defaultBlockState());
                 columns[index] = column;
             }
         }
@@ -121,9 +136,13 @@ final class GenerationPlan {
     }
 
     void fill(int index, int from, int to, Block block) {
+        fill(index, from, to, block.defaultBlockState());
+    }
+
+    void fill(int index, int from, int to, BlockState state) {
         int start = Math.max(from, bottom) - bottom;
         int end = Math.min(to, ceiling) - bottom + 1;
-        short id = id(block.defaultBlockState());
+        short id = id(state);
         var column = columns[index];
         if (id == 0) {
             end = Math.min(end, column.length);
@@ -146,45 +165,7 @@ final class GenerationPlan {
         });
     }
 
-    private void addWater(java.util.List<Water> features) {
-        for (Water shape : features) {
-            Feature feature = shape.feature();
-            var points = feature.line();
-            if (shape.polygon()) {
-                var bounds = Raster.bounds(points, radius);
-                for (int z = bounds.minZ(); z <= bounds.maxZ(); z++) {
-                    for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
-                        if (inWater(shape, x, z)) {
-                            wet(index(x, z), 3);
-                        }
-                    }
-                }
-            } else {
-                int halfWidth = feature.numeric("width", feature.tag("waterway").equals("stream") ? 2 : 5, 1, 20) / 2;
-                for (var segment : Raster.segments(points, radius + halfWidth)) {
-                    var bounds = segment.bounds(radius, halfWidth + 0.6);
-                    for (int z = bounds.minZ(); z <= bounds.maxZ(); z++) {
-                        for (int x = bounds.minX(); x <= bounds.maxX(); x++) {
-                            Point nearest = segment.at(segment.projection(x, z));
-                            if (Math.hypot(x - nearest.x(), z - nearest.z()) <= halfWidth + 0.6) {
-                                wet(index(x, z), 2);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private static boolean inWater(Water shape, int x, int z) {
-        return Raster.inside(shape.feature().line(), x, z)
-            && shape.holes().stream().noneMatch(ring -> Raster.inside(ring, x, z));
-    }
-
-    private void wet(int index, int depth) {
-        int y = ground[index];
-        water[index] = y;
-        put(index, y - depth, Blocks.GRAVEL);
-        fill(index, y - depth + 1, y, Blocks.WATER);
+    int waterFloorAt(int index) {
+        return water[index] == Integer.MIN_VALUE ? ground[index] : water[index] - waterDepth[index];
     }
 }

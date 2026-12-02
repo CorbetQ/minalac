@@ -1,0 +1,69 @@
+package ign.minecraft.fabric;
+
+import static ign.minecraft.fabric.Geography.*;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Source coverage and geographic frame of a completed import in the overworld. */
+record ImportRecord(String modVersion, String retrievedAtUtc, Area area, Frame frame, String regionalStyle,
+                    String mapCredit, boolean includesIgnBdTopoWater, String terrainSource,
+                    double terrainSampleSpacingMetres, Coverage coverage, List<String> sourceCredits,
+                    List<String> photographCredits) {
+    record Frame(int centreBlockX, int centreGroundY, int centreBlockZ, double centreTerrainElevationMetres,
+                 double horizontalMetresPerBlock, String positiveX, String positiveZ, double verticalBlocksPerMetre) {}
+    record Coverage(int columns, int lidarSurfaceColumns, int classifiedColumns, int orthophotoColumns) {}
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
+    static ImportRecord from(Area area, MapData data, int x, int y, int z, double reliefScale,
+                             String style, String version, Instant retrievedAt) {
+        int lidar = 0, classified = 0, aerial = 0;
+        int radius = area.radius();
+        for (int dz = -radius; dz <= radius; dz++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                if (Float.isFinite(data.surface().heightAt(dx, dz))) lidar++;
+                if (data.surface().kindAt(dx, dz) != SurfaceModel.Kind.UNKNOWN) classified++;
+                if (data.imagery().rgbAt(dx, dz) >= 0) aerial++;
+            }
+        }
+        int size = 2 * radius + 1;
+        var frame = new Frame(x, y, z, data.elevation().at(0, 0), 1.0, "east", "south", reliefScale);
+        boolean bdTopo = data.water().stream().anyMatch(w -> w.polygon() && w.feature().tag("source").equals("IGN BD TOPO")
+            && !WaterRaster.mask(w.feature().line(), w.holes(), radius).isEmpty());
+        var sources = new ArrayList<String>();
+        if (lidar > 0 || data.source().contains("LiDAR")) sources.add("IGN LiDAR HD · https://geoservices.ign.fr/lidarhd");
+        if (aerial > 0) sources.add("IGN orthophotographies · https://geoservices.ign.fr/bdortho");
+        if (bdTopo) sources.add("IGN BD TOPO · https://geoservices.ign.fr/bdtopo");
+        if (data.source().contains("RGE ALTI")) sources.add("IGN RGE ALTI · https://geoservices.ign.fr/rgealti");
+        if (data.source().contains("Mapzen")) sources.add("Mapzen Terrain Tiles · https://registry.opendata.aws/terrain-tiles/");
+        return new ImportRecord(version, retrievedAt.toString(), area, frame, style,
+            "© les contributeurs d’OpenStreetMap · ODbL · https://www.openstreetmap.org/copyright",
+            bdTopo, data.source(), 2.0 * radius / (data.elevation().samples().length - 1),
+            new Coverage(size * size, lidar, classified, aerial), List.copyOf(sources), data.imagery().photoCredits());
+    }
+
+    Path write(Path world) throws IOException {
+        Path directory = Files.createDirectories(world.resolve("minalac/imports"));
+        Path destination = directory.resolve(UUID.randomUUID() + ".json");
+        Path temporary = Files.createTempFile(directory, ".import-", ".tmp");
+        try {
+            Files.writeString(temporary, JSON.toJson(this) + System.lineSeparator());
+            try {
+                return Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                return Files.move(temporary, destination);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+}

@@ -116,7 +116,7 @@ public final class MinalacMod implements ModInitializer {
         }
         job.start();
         return tell(source, "Minalac prépare " + (area.radius() * 2 + 1) + " × " + (area.radius() * 2 + 1)
-            + " blocs, centre X " + at.getX() + " Z " + at.getZ() + ", sol Y " + anchor + " · " + style.label + ".");
+            + " blocs, centre X " + at.getX() + " Z " + at.getZ() + ", altitude demandée Y " + anchor + " · " + style.label + ".");
     }
 
     static int tell(CommandSourceStack source, String text) {
